@@ -157,7 +157,7 @@ $('enable').onclick=async()=>{
  }
  $('notice').textContent='Preparando o modelo…'
  $('enable').textContent='Cancelar download'
- worker=new Worker(new URL('./worker.js?v=2',import.meta.url),{type:'module'})
+ worker=new Worker(new URL('./worker.js?v=3',import.meta.url),{type:'module'})
  worker.onerror=()=>stopAI('Falha ao iniciar a IA. Verifique a conexão e a disponibilidade de memória gráfica.')
  worker.onmessage=({data})=>{
   if(data.error)return stopAI('Não foi possível concluir a operação. Verifique a conexão e a memória gráfica. Os trechos continuam disponíveis.')
@@ -244,12 +244,13 @@ function ask(summary,all=false){
  generating=true
  $('enable').textContent='Interromper IA'
  $('notice').textContent='Gerando resposta localmente…'
- worker.postMessage({question,blocks:blocks||[hits.map(({text},i)=>'['+(i+1)+'] '+text).join('\n')]})
+ worker.postMessage({question,summarize:summary||all,blocks:blocks||[hits.map(({text},i)=>'['+(i+1)+'] '+text).join('\n')]})
 }
 $('ask').onsubmit=e=>{e.preventDefault();ask(false)}
 $('summary').onclick=()=>ask(true)
 
 
 $("fullSummary").onclick=()=>ask(false,true)
+
 
 
