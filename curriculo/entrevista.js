@@ -1,6 +1,59 @@
 (()=>{
 'use strict'
 const talk=$('talk'),reply=$('reply')
+const topics=[
+ ['Competências técnicas','Que técnica ou conhecimento você usou nesse trabalho?','Descreva algo que você sabia fazer na prática. Não precisa ter certificado.'],
+ ['Ferramentas','Que ferramentas você usava nesse trabalho?','Podem ser programas, equipamentos ou ferramentas manuais. Cite só o que usou.'],
+ ['Projetos','De qual projeto ou iniciativa você participou nesse trabalho?','Conte qual foi a sua parte. Se não participou, pode pular.'],
+ ['Resultados','O que mudou com a sua participação nesse trabalho?','Pode ser uma mudança que você observou. Só informe números que conhece. Se não souber, pule.']
+]
+let jobs=[],jobId=-1,details=new Map(),oldDetails=0
+const splitJobs=()=>input.value.trim().split(/\n[ \t]*\n+/).map(s=>s.trim()).filter(Boolean)
+function refreshJobs(){
+ const select=$('jobIndex'),prior=select.value
+ select.replaceChildren()
+ splitJobs().forEach((s,n)=>select.add(new Option((n+1)+' · '+s.split('\n')[0].slice(0,80),String(n))))
+ select.add(new Option('+ Adicionar nova experiência','-1'))
+ select.value=prior!=="-1"&&prior&&Array.from(select.options).some(o=>o.value===prior)?prior:(select.options[0].value)
+}
+function readDetails(block){
+ const lines=[]
+ for(const line of block.split('\n')){
+  const topic=topics.find(([label])=>line.startsWith(label+': '))
+  if(topic&&!details.has(topic[0]))details.set(topic[0],line.slice(topic[0].length+2))
+  else lines.push(line)
+ }
+ return lines.join('\n')
+}
+function checklist(){
+ const box=$('evidence')
+ box.hidden=!details.size
+ box.replaceChildren()
+ if(!details.size)return
+ const heading=document.createElement('b')
+ heading.textContent='Marque cada informação que quer incluir neste trabalho. Itens desmarcados ficam de fora.'
+ box.append(heading)
+ for(const [key,value] of details){
+  const label=document.createElement('label'),check=document.createElement('input'),editor=document.createElement('textarea')
+  check.type='checkbox';check.value=key
+  label.append(check,' '+key)
+  editor.rows=2;editor.value=value;editor.setAttribute('aria-label',key)
+  check.onchange=()=>{$('agree').checked=false}
+  editor.oninput=()=>{check.checked=false;$('agree').checked=false}
+  box.append(label,editor)
+ }
+}
+function combineJob(text){
+ const lines=[text.replace(/\n\s*\n/g,'\n')]
+ for(const check of $('evidence').querySelectorAll('input:checked')){
+  const value=check.parentElement.nextElementSibling.value.trim().replace(/\s+/g,' ')
+  if(value)lines.push(check.value+': '+value)
+ }
+ const result=jobs.slice()
+ result[jobId<0?result.length:jobId]=lines.join('\n')
+ return result.join('\n\n')
+}
+
 let verbatim=[]
 let writer,modelReady=false,waiting=false,recording,phase,story,extras,queue,current
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -47,6 +100,7 @@ function quiet(){
  $('dictate').textContent='Falar resposta'
 }
 function resetInterview(){
+ jobs=[];jobId=-1;oldDetails=0;details.clear();checklist();$("jobContext").textContent=""
  quiet()
  if(waiting)shutDown('Redação interrompida. Você pode reativar a IA.')
  waiting=false;verbatim=[];story='';extras=[];queue=[];current=null
@@ -59,13 +113,15 @@ window.addEventListener('pagehide',()=>{if(talk.open)exitTalk()})
 function say(){
  quiet()
  if(!window.speechSynthesis)return
- const speech=new SpeechSynthesisUtterance($('promptTitle').textContent+' '+(phase==='review'?reply.value:$('instruction').textContent))
+ const speech=new SpeechSynthesisUtterance($('promptTitle').textContent+' '+(phase==='review'?[reply.value,...Array.from(document.querySelectorAll('#evidence textarea'),el=>el.getAttribute('aria-label')+': '+el.value),details.size?'Marque as informações que deseja incluir.':''].join('. '):$('instruction').textContent))
  speech.lang='pt-BR'
  speechSynthesis.speak(speech)
 }
 $('readPrompt').onclick=say
 function screen(title,hint,value=''){
  quiet()
+ $("jobContext").hidden=i!==3
+ if(i===3)$("jobContext").textContent="Trabalho "+(jobId<0?jobs.length+1:jobId+1)+(story?" · "+story.slice(0,64):"")
  const review=phase==='review'
  $('topic').textContent=fields[i][0]+' · '+(modelReady?'Qwen local':'Entrevista guiada')
  $('promptTitle').textContent=title
@@ -90,7 +146,14 @@ $('interview').onclick=()=>{
  stop();closeProposal();resetInterview()
  talk.showModal()
  phase='first'
- screen(fields[i][1],['','','Diga o cargo ou a área que procura.','Conte uma experiência por vez, inclusive bicos ou ajuda em casa.','Diga o que estudou. Pode incluir mais de uma formação.','Conte quais tarefas você sabe fazer.','Conte que cursos ou projetos fez.'][i]+' Confira a resposta antes de enviar.'+(modelReady?'':' Sem o Qwen ativo, vou usar regras locais.'),input.value)
+ let initial=input.value
+ if(i===3){
+  jobs=splitJobs()
+  jobId=Number($("jobIndex").value)
+  initial=jobId<0?'':readDetails(jobs[jobId])
+  oldDetails=details.size
+ }
+ screen(fields[i][1],['','','Diga o cargo ou a área que procura.','Conte uma experiência por vez, inclusive bicos ou ajuda em casa.','Diga o que estudou. Pode incluir mais de uma formação.','Conte quais tarefas você sabe fazer.','Conte que cursos ou projetos fez.'][i]+' Confira a resposta antes de enviar.'+(modelReady?'':' Sem o Qwen ativo, vou usar regras locais.'),initial)
 }
 function dictateAnswer(){
  quiet()
@@ -122,7 +185,7 @@ $('dictate').onclick=()=>{
 }
 function gaps(){
  const s=plain(story),q=[]
- if(/\b(nao|nunca|jamais|nenhuma)\b/.test(s))return []
+ if(/\b(nao|nunca|jamais|nenhuma)\b/.test(s))return i===3&&!/nunca trabalhei|nao (tenho|tive) experiencia/.test(s)?topics.map(t=>[...t,'detail']):[]
  if(i===3){
   if(/supervisor[a]?\b/.test(s)&&!/supervisor[a]? (?:de |da |do |na |no |em )(?:area de )?[a-z]{3,}/.test(s.replace(/area de\s*$/,'')))
    q.push(['Supervisão','Qual era a área de supervisão?','Diga também onde foi, se quiser.'])
@@ -133,6 +196,7 @@ function gaps(){
   if(!/\b(anos?|meses|mes|dias?|semanas?|19\d\d|20\d\d|desde)\b/.test(s))q.push(['Período','Quando foi ou por quanto tempo?','Se foram várias experiências, diga a qual delas se refere.'])
   if(!/\b(fazia|cuidei|vendia|organizava|atendia|preparava|ajudava|responsavel|indexacao|entregava)\b/.test(s))q.push(['Atividades','Que tarefas você realizava no dia a dia?','Cite só atividades que realmente fez.'])
  }
+ if(i===3)q.push(...topics.map(t=>[...t,"detail"]))
  if(i===4){
   if(!/\b(conclui|concluido|completo|cursando|andamento|incompleto|terminei|formad[ao])\b/.test(s))q.push(['Situação','Você terminou os estudos ou ainda está cursando?','Se citou vários cursos, indique a situação de cada um.'])
   if(!/\b(escola|faculdade|universidade|instituto|senai|senac)\b/.test(s))q.push(['Instituição','Onde você estudou?','Se preferir, pule esta pergunta.'])
@@ -146,7 +210,7 @@ function advance(){
  current=queue.shift()
  if(current){
   phase='follow'
-  screen(current[1],current[2])
+  screen(current[1],current[2]+(details.has(current[0])?" Revise a resposta anterior. Pular remove este detalhe da nova versão.":""),details.get(current[0])||"")
   return
  }
  phase='writing'
@@ -156,7 +220,7 @@ function advance(){
  screen('Organizando seu relato…','Processamento local. Você pode cancelar sem mudar o currículo.')
  writer.postMessage({section:fields[i][0],text:story})
 }
-$('omit').onclick=advance
+$('omit').onclick=()=>{if(current?.[3]==="detail")details.delete(current[0]);advance()}
 $('agree').onchange=()=>{$('talkStatus').textContent=''}
 reply.oninput=()=>{$('agree').checked=false}
 $('submitReply').onclick=()=>{
@@ -166,12 +230,29 @@ $('submitReply').onclick=()=>{
  if(phase==='review'){
   if(!$('agree').checked){$('talkStatus').textContent='Confira a sugestão e marque a confirmação para usar.';return}
   if(value.length>input.maxLength){$('talkStatus').textContent='Reduza o texto para '+input.maxLength+' caracteres.';return}
+  const combined=i===3?combineJob(value):value
+  if(combined.length>input.maxLength){$("talkStatus").textContent="O conjunto das experiências passa do limite. Reduza o texto antes de confirmar.";return}
   originals.set(i,input.value||story)
-  input.value=value;checkedText.set(i,value);update();exitTalk()
+  input.value=combined;checkedText.set(i,combined);update();exitTalk()
+  if(i===3)$("jobIndex").value="-1"
   $('status').textContent='Texto confirmado. Confira a seção e continue.'
   return
  }
- if(phase==='first'){verbatim.push(value);story=value;queue=gaps()}
+ if(phase==='first'){
+  if(i===3&&/\n\s*\n/.test(value)){$("talkStatus").textContent='Registre um trabalho por vez. Para outro trabalho, confirme o primeiro e adicione uma nova experiência.';return}
+  verbatim.push(value);story=value;queue=gaps()
+ }
+ else if(current[3]==='detail'){
+  const key=current[0],s=plain(value).replace(/[.!?]+$/,'')
+  if(/^(sim|talvez|acho que sim|nao tenho certeza)$/.test(s)){
+   $('talkStatus').textContent='Descreva o que você fez ou toque em Pular.'
+   return
+  }
+  if(!/^(pular|pule|nao|nao sei|nao lembro|nao se aplica|nenhum|nenhuma|nada|prefiro nao responder|nao participei|nao usei|nao tive|nao fiz)( |$)/.test(s)){
+   verbatim.push(key+': '+value)
+   details.set(key,value.replace(/\s+/g,' '))
+  }else details.delete(key)
+ }
  else if(!/^(pular|pule|nao sei|nao lembro|nao|sim|prefiro nao responder)[.!]?$/i.test(plain(value))){
   verbatim.push(current[0]+': '+value)
   if(current[3]==='replace')story=value
@@ -223,12 +304,17 @@ function preview(generated){
  const target=i===2&&story.replace(/^(?:eu )?(?:quero|gostaria de|pretendo) (?:trabalhar|atuar) como (.+)$/i,(_,role)=>role[0].toUpperCase()+role.slice(1))
  const draft=safe?generated.trim():target||(!sensitive&&i===3&&refine(story))||base?.draft||story
  let note=safe?'Sugestão do Qwen. Confira se nenhum fato foi alterado.':generated?'A IA pode ter alterado detalhes. Usei a revisão por regras ou mantive sua fala.':'Revisão por regras locais. Confira os dados.'
+ if(oldDetails)note+=" Esta edição substituirá os detalhes anteriores. Marque novamente tudo o que deseja manter."
  if(base?.warnings?.length)note+=' '+base.warnings.join(' ')
+ checklist()
  screen('Confira antes de incluir',note,[draft,...extras].join('\n'))
 }
 
-Object.assign(window,{dictateAnswer,resetInterview})
+Object.assign(window,{dictateAnswer,resetInterview,refreshJobs})
 })()
+
+
+
 
 
 

@@ -105,12 +105,17 @@ window.designer=(()=>{
    const start=x+indent
    const parts=keys.map((k,j)=>{
     const rows=[]
-    for(const [n,line] of values[k].split(/\n+/).entries()){
-     const bullet=!sidebar&&[3,4].includes(k)&&[0,2,3,4,6].includes(m)&&!/^\s*•/.test(line)
+    const grouped=k===3&&(/\n\s*\n/.test(values[k])||/^(Competências técnicas|Ferramentas|Projetos|Resultados):/m.test(values[k]))
+    const paragraphs=values[k].split(/\n/)
+    for(const [n,line] of paragraphs.entries()){
+     if(!line.trim())continue
+     const job=grouped&&(!n||!paragraphs[n-1].trim())
+     const detail=grouped&&/^(Competências técnicas|Ferramentas|Projetos|Resultados|Função|Local|Período|Atividades):/.test(line)
+     const bullet=!job&&!detail&&!sidebar&&[3,4].includes(k)&&[0,2,3,4,6].includes(m)&&!/^\s*•/.test(line)
      const offset=bullet?14:0
-     const f=k===4&&m===7?serif:body
+     const f=job?strong:k===4&&m===7?serif:body
      for(const [z,s] of wrap(line,f,fontSize,w-indent-offset).entries()){
-      rows.push({s,f,offset,mark:bullet&&!z,space:n&&!z?pt*(side&&short?1.35:.7):0})
+      rows.push({s,f,offset,job,mark:bullet&&!z,space:n&&!z?pt*(job?1.45:detail?.35:side&&short?1.35:.7):0})
      }
     }
     const h=labelColumn?0:31
@@ -154,9 +159,9 @@ window.designer=(()=>{
     t+=h
     for(const row of rows){
      t+=row.space
-     if(t+lead>800)more()
+     if(t+lead*(row.job?2:1)>800)more()
      if(row.mark)dot(start+3,t+fontSize*.62,2.1,accent)
-     draw(row.s,start+row.offset,t,row.f,fontSize,textCol)
+     draw(row.s,start+row.offset,t,row.f,fontSize,row.job?titleCol:textCol)
      t+=lead
     }
     t+=gap
@@ -355,6 +360,7 @@ window.designer=(()=>{
   download,listen
  }
 })()
+
 
 
 

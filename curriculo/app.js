@@ -3,7 +3,7 @@ const fields=[
  ['Nome','Como você se chama?','Diga seu nome como quer que apareça no currículo.',100],
  ['Contato','Como podem falar com você?','Informe telefone com DDD ou e-mail. Você também pode incluir sua cidade e estado.',220],
  ['Objetivo','Que trabalho você procura?','Por exemplo, atendente de loja ou auxiliar de cozinha.',250],
- ['Experiência','Onde você já trabalhou?','Bicos e trabalhos informais também contam. Diga uma tarefa por vez, como “fazia faxina” ou “ajudava na obra”. Toque em Sugerir texto profissional e confira. Se for seu primeiro emprego, pode pular.',4000],
+ ['Experiência','Onde você já trabalhou?','Inclua um trabalho ou bico por vez. Use a entrevista para detalhar cada um. Se busca o primeiro emprego, pode pular.',12000],
  ['Formação','Até onde você estudou?','Informe o curso, a escola e se já terminou ou ainda está estudando.',1000],
  ['Habilidades','O que você sabe fazer?','Responda por conta própria ou descubra suas habilidades com perguntas sobre a sua rotina.',1200],
  ['Cursos e projetos','Quer incluir cursos ou projetos?','Vale mencionar cursos livres, trabalho voluntário ou projetos da escola.',1500]
@@ -28,6 +28,10 @@ function closeProposal(){
 }
 const checkedText=new Map()
 function propose(auto=false){
+ if(i===3&&(/\n\s*\n/.test(input.value)||/^(Competências técnicas|Ferramentas|Projetos|Resultados):/m.test(input.value))){
+  if(!auto)$("status").textContent="Escolha o trabalho acima e use a entrevista para revisar sem misturar experiências."
+  return false
+ }
  const result=reviewSpeech(input.value,i)
  if(!result||auto&&!result.auto){
   if(!auto)$('status').textContent='Não encontrei uma reformulação segura. Você pode editar sua resposta acima.'
@@ -72,6 +76,7 @@ function update(){
  $("undo").hidden=!originals.has(i)
 
  answers[i]=input.value
+ if(i===3&&window.refreshJobs)refreshJobs()
  $('count').textContent=input.value.length+' / '+fields[i][3]
  $('next').textContent=editing?'Salvar e revisar':!input.value.trim()&&i>1?'Pular':i===fields.length-1?'Revisar':'Continuar →'
 }
@@ -84,6 +89,8 @@ function show(n){closeProposal()
  $('status').textContent=''
  $("discover").hidden=i!==5
  $("interview").hidden=i<2
+ $("jobPicker").hidden=i!==3
+ $("interview").textContent=i===3?"Entrevistar sobre este trabalho":"Conversar sobre esta seção"
  $("aiBar").hidden=i<2
  const review=i===fields.length
  if(window.designer)designer.show(review)
@@ -178,3 +185,5 @@ $('next').onclick=async()=>{
  designer.download()
 }
 show(0)
+
+
