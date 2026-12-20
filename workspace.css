@@ -1,0 +1,45 @@
+main:has(#work:not([hidden])){width:min(98%,1820px);margin:14px auto}
+body:has(#work:not([hidden])) header{padding:9px 2%}
+#work nav{margin-bottom:10px}
+#work button{font-size:14px;padding:9px 12px}
+#layout{grid-template-columns:minmax(215px,18%) minmax(320px,1fr) minmax(365px,33%);gap:12px}
+#layout>*{height:calc(100dvh - 155px);min-height:490px;min-width:0;overflow:auto;scrollbar-width:thin;padding:15px;overflow-wrap:anywhere}
+#docsList button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;margin-bottom:7px}
+#docsList button.selected{background:#eeebff;color:#4831a8;border-color:#bfb7fa}
+#documents label{display:block;color:#626580;font-size:14px;margin-top:15px}
+#documents hr{border:none;border-top:1px solid #e4e4ee;margin:18px 0}
+#list{max-height:none}
+#current{font-size:15px;margin:0 0 12px}
+#tools{margin:0 auto 12px;color:#47476a;font-size:14px}
+#tools .row{margin:10px 0}
+#sheet{overflow:auto;max-height:calc(100dvh - 305px)}
+#sheet canvas{width:100%;display:block}
+#sheet.wide canvas{max-width:none;width:175%}
+#mobile{display:none}
+#modes{display:flex;gap:6px;margin:14px 0}
+#assistant .selectors label{min-width:150px}
+#assistant select{font-size:14px}
+#assistant #compare{padding:10px 0;border-top:1px solid #ddd;border-bottom:1px solid #ddd;margin-bottom:10px}
+#assistant #changes{max-height:29vh}
+#assistant #changes button{font-weight:400}
+#assistant #answer{max-height:none}
+#assistant #ask{background:white;padding:10px 0}
+#assistant .cite{color:#4634aa;background:#f1efff;overflow-wrap:anywhere;text-align:left;font-size:13px;margin:3px 2px;padding:6px}
+#assistant .analysisPart{padding:10px 0;border-bottom:1px solid #ddd}
+#assistant .analysisPart b{font-size:14px}
+#assistant #options{font-size:13px}
+#assistant #thread{max-height:32vh}
+#layout [hidden]{display:none!important}
+@media(max-width:970px){
+ #layout{display:block}
+ #layout>*{display:none;height:auto;min-height:0;max-height:none}
+ #layout>.shown{display:block}
+ #mobile{display:flex;gap:4px;position:sticky;top:0;background:#f8f9fc;padding:6px 0;z-index:2}
+ #mobile button{flex:1}
+ #work nav{gap:5px}
+ #work nav button{font-size:13px;padding:9px}
+ #sheet{max-height:68dvh}
+ main:has(#work:not([hidden])){width:95%}
+}
+.analysisPart details{font-size:14px;background:#f5f5fb;padding:9px;margin:10px 0;border-radius:10px;white-space:pre-wrap}
+.analysisPart .interpretation:before{content:"Interpretação da IA";display:block;color:#5944bf;font-size:13px;font-weight:700}
