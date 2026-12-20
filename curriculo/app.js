@@ -19,12 +19,53 @@ function stop(){
  $('mic').classList.remove('on')
  $('label').textContent='Falar resposta'
 }
+const originals=new Map()
+let priorOriginal
+function closeProposal(){
+ $('proposal').hidden=true
+ $('next').disabled=false
+ $('suggest').hidden=false
+}
+$('suggest').onclick=()=>{
+ if(rec){rec.stop();return}
+ const s=professional(input.value,i===5)
+ if(!s||s.length>input.maxLength){
+  $('status').textContent='Mantive suas palavras. Para tentar outra sugestão, escreva uma tarefa por linha, por exemplo “Eu atendia clientes”.'
+  return
+ }
+ $('status').textContent=''
+ $('suggestion').textContent=s
+ $('proposal').hidden=false
+ $('suggest').hidden=true
+ $('next').disabled=true
+ $('keep').focus()
+}
+$('apply').onclick=()=>{
+ originals.set(i,input.value)
+ input.value=$('suggestion').textContent
+ update()
+ $('status').textContent='Sugestão aplicada. Você ainda pode editar o texto.'
+}
+$('keep').onclick=()=>{closeProposal();input.focus()}
+$('undo').onclick=()=>{
+ if(rec)stop()
+ input.value=originals.get(i)
+ originals.delete(i)
+ update()
+ $('status').textContent='Resposta original restaurada.'
+}
 function update(){
+ $("status").textContent=''
+ closeProposal()
+ $("rewrite").hidden=![3,5].includes(i)
+ $("suggest").disabled=!input.value.trim()
+ $("undo").hidden=!originals.has(i)
+
  answers[i]=input.value
  $('count').textContent=input.value.length+' / '+fields[i][3]
  $('next').textContent=editing?'Salvar e revisar':!input.value.trim()&&i>1?'Pular':i===fields.length-1?'Revisar':'Continuar →'
 }
-function show(n){
+function show(n){closeProposal()
  stop()
  i=n
  $("back").textContent=editing?"Cancelar":"Voltar"
@@ -47,7 +88,7 @@ function show(n){
    b.textContent=label
    p.append(b,answers[j].trim()||'Não informado')
    btn.textContent='Editar';btn.className='edit';btn.setAttribute('aria-label','Editar '+label)
-   btn.onclick=()=>{previous=answers[j];editing=true;show(j)}
+   btn.onclick=()=>{priorOriginal=originals.get(j);previous=answers[j];editing=true;show(j)}
    row.append(p,btn);$('fields').append(row)
   })
   $('next').textContent='Baixar PDF'
@@ -67,16 +108,16 @@ function show(n){
 input.oninput=update
 $('erase').onclick=()=>{stop();input.value='';update();input.focus()}
 $('back').onclick=()=>{
- if(editing){answers[i]=previous;editing=false;show(fields.length)}
+ if(editing){if(priorOriginal===undefined)originals.delete(i);else originals.set(i,priorOriginal);answers[i]=previous;editing=false;show(fields.length)}
  else show(i-1)
 }
-$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');previous=null;editing=allowed=false;show(0)}}
+$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');previous=priorOriginal=null;originals.clear();$("suggestion").textContent="";editing=allowed=false;show(0)}}
 $('listen').onclick=()=>{
  stop()
  const message=new SpeechSynthesisUtterance($('title').textContent+'. '+$('hint').textContent)
  message.lang='pt-BR';speechSynthesis.speak(message)
 }
-function speak(){
+function speak(){closeProposal()
  stop()
  const r=new Speech()
  rec=r;r.lang='pt-BR';r.interimResults=false;r.continuous=false
@@ -177,4 +218,6 @@ async function build(values){
  })
  return doc.save()
 }
+
+
 
