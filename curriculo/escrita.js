@@ -20,17 +20,22 @@ function professional(text,skills=false){
   [/^(?:atendia|atendi|atendo|atender) (?:o )?telefone$/,'Atendimento telefônico']
  ]
  const norm=clean(text)
- if(/[?!“”"]|\b(nao|nunca|nem|jamais|sem|so|apenas|menos|queria|gostaria|quero|aprendendo|aprendi|talvez|se|mas|vezes|raramente|preciso|ainda|exceto|ele|ela|eles|elas|nos|gente|meu|minha|quem|disse|dizia|exemplo|sonho|pretendo|posso|acho|ajudante)\b/.test(norm))return null
+ // Do not promote the second task in “ajudava a lavar e passar” to solo work.
+ if(/\b(?:ajudava|ajudei|ajudo|auxiliava|auxiliei|auxilio) a [^\n]+(?: e |[,;] *)(?:[a-z]+[aei]r )/.test(norm))return null
+ if(vocabulary.map.has(norm.replace(/^eu /,"").replace(/\.$/,"")))return "• "+vocabulary.map.get(norm.replace(/^eu /,"").replace(/\.$/,""))
+ if(/[?!“”"]|\b(nao|nunca|nem|jamais|sem|so|apenas|menos|queria|gostaria|quero|aprendendo|aprendi|talvez|se|mas|vezes|raramente|preciso|ainda|exceto|ele|ela|eles|elas|gente|meu|minha|quem|disse|dizia|exemplo|sonho|pretendo|posso|acho)\b/.test(norm))return null
  let changed=false
  const lines=[]
  for(const line of text.trim().split(/\n+/)){
-  const parts=line.replace(/\.$/,'').split(/\s*[,;]\s*|\s+e\s+|\.\s+/i)
+  const parts=vocabulary.lookup(clean(line).replace(/^eu /,"").replace(/\.$/,""))?[line.replace(/\.$/,"")]:line.replace(/\.$/,'').split(/\s*[,;]\s*|\s+e\s+|\.\s+/i)
   const converted=[]
   for(const part of parts){
    let key=clean(part).replace(/^eu /,'')
    if(skills)key=key.replace(/^sei /,'')
+   const entry=vocabulary.lookup(key)
    const match=rules.find(([re])=>re.test(key))
-   if(match)converted.push('• '+match[1])
+   if(entry)converted.push('• '+entry)
+   else if(match)converted.push('• '+match[1])
    else if(!skills&&/^(trabalhei|trabalhava|trabalho) (numa?|em uma?|na|no|num|em) (padaria|loja|mercado|supermercado|restaurante|farmacia|lanchonete|salao|escola|fabrica)( (por|durante|ha) [a-z0-9]+ (anos?|meses|mes))?$/.test(key)){
     const s=part.trim().replace(/^eu\s+/i,'')
     converted.push(s[0].toUpperCase()+s.slice(1)+'.')

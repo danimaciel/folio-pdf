@@ -3,7 +3,7 @@ const fields=[
  ['Nome','Como você se chama?','Diga seu nome como quer que apareça no currículo.',100],
  ['Contato','Como podem falar com você?','Informe telefone com DDD ou e-mail. Você também pode incluir sua cidade e estado.',220],
  ['Objetivo','Que trabalho você procura?','Por exemplo, atendente de loja ou auxiliar de cozinha.',250],
- ['Experiência','Onde você já trabalhou?','Inclua trabalhos informais. Conte o que fez, onde e por quanto tempo. Pode falar várias vezes. Se busca seu primeiro emprego, pode pular.',4000],
+ ['Experiência','Onde você já trabalhou?','Bicos e trabalhos informais também contam. Diga uma tarefa por vez, como “fazia faxina” ou “ajudava na obra”. Toque em Sugerir texto profissional e confira. Se for seu primeiro emprego, pode pular.',4000],
  ['Formação','Até onde você estudou?','Informe o curso, a escola e se já terminou ou ainda está estudando.',1000],
  ['Habilidades','O que você sabe fazer?','Pense no que faz no dia a dia, como organizar estoque, cuidar de crianças ou atender clientes.',1200],
  ['Cursos e projetos','Quer incluir cursos ou projetos?','Vale mencionar cursos livres, trabalho voluntário ou projetos da escola.',1500]
@@ -218,6 +218,7 @@ async function build(values){
  })
  return doc.save()
 }
+
 
 
 
