@@ -1,43 +1,47 @@
 <!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fólio · Assistente de PDF</title>
+<title>Fólio · Documentos e currículo</title>
 <link rel="stylesheet" href="assistant.css?v=4"><style>
 *{box-sizing:border-box}body{margin:0;background:#f8f9fc;color:#20213b;font:16px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:16px 6%;background:white;border-bottom:1px solid #e4e6ee}strong{font-size:24px;letter-spacing:-1px}header svg{width:36px}small{margin-left:auto;color:#427264;background:#eef8f3;padding:6px 12px;border-radius:20px}main{width:min(1050px,92%);margin:38px auto}#welcome{text-align:center;padding-top:2vh}h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.045em;margin:0}p{color:#64677e;margin:8px 0 30px}#drop{border:2px dashed #bbb4ed;border-radius:24px;padding:42px 12px;background:radial-gradient(#dddafa 1px,transparent 1px) 0 0/20px 20px,#f1f0ff}#drop svg{display:block;margin:auto auto 22px;width:180px}button,input{font:inherit;border:1px solid #dcdfea;padding:10px 16px;background:white;color:#393855;border-radius:10px;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:#6653dd;color:#5944cf}.primary{background:#6046da;color:white;border-color:transparent}.primary:hover{background:#4933b6;color:white}button:disabled{opacity:.45;cursor:default}#drop p{margin:12px 0 0;font-size:14px}#demo{background:none;border:none;color:#5944cf;margin:13px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;text-align:left}article,aside{background:white;padding:21px;border:1px solid #e4e6ef;border-radius:16px}article{color:#676a81;font-size:14px}b{display:block;color:#282943;font-size:17px;margin-bottom:6px}b span{color:#654cdb;margin-right:9px}nav{margin-bottom:20px}#layout{display:grid;grid-template-columns:320px 1fr;gap:18px}aside{min-width:0}input{width:100%}#list{max-height:58vh;overflow:auto;margin-top:12px}#list button{text-align:left;width:100%;margin-bottom:5px;font-size:14px;overflow-wrap:anywhere}em{display:block;font-weight:400;color:#61647a}button.active{background:#f1efff;border-color:#6046da}#viewer{background:#e9ebf3;padding:14px;border-radius:16px;min-width:0;text-align:center}.row{justify-content:center;margin-bottom:14px;gap:6px}.row button{font-size:14px;padding:7px 10px}canvas{max-width:100%;box-shadow:0 3px 12px #2222}#status{color:#963e28;overflow-wrap:anywhere}body.over #drop{border-color:#6046da} @media(max-width:740px){#layout{grid-template-columns:1fr}#list{max-height:160px}small{font-size:11px}main{margin:20px auto}}
-</style>
+</style><link rel="stylesheet" href="inicio.css">
 <header><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6046da"/><path d="M10 30V10H30L25 16H16V30M19 19H27L22 25H19" fill="white"/></svg><strong>Fólio</strong><small>● &nbsp; Processamento local</small></header>
 <main><dialog id="scanning"><b>Reconhecendo texto</b><p id="step" role="status"></p><progress id="meter"></progress><button id="cancelScan">Parar após esta página</button></dialog>
 <div id="status" role="status"></div>
-<input hidden type="file" multiple accept=".pdf,application/pdf" id="files">
-<div id="welcome">
-<h1>Seu assistente de PDF</h1>
-<p>Pergunte à IA, encontre trechos e organize seus documentos no navegador.</p>
-<a href="./curriculo/" style="display:inline-block;background:#e8e3ff;color:#4932ac;font-weight:650;padding:12px 20px;border-radius:14px;margin-bottom:20px;text-decoration:none">Criar currículo por voz ou texto →</a><div id="drop">
-<svg viewBox="0 0 200 144" aria-hidden="true">
-<g stroke="#39345c" stroke-width="2.5"><rect x="43" y="24" width="86" height="106" rx="9" fill="#ffca77" transform="rotate(-15 86 77)"/><rect x="78" y="25" width="86" height="106" rx="9" fill="#a895ff" transform="rotate(13 121 78)"/>
-<path fill="white" d="M66 129V20Q66 11 75 11H125L152 38V121Q152 129 144 129Z"/><path fill="#ded9ff" d="M125 11V38H152"/><path d="M83 54H133M83 65H122M83 76H131" stroke="#aaa5c9" stroke-linecap="round"/>
-<rect x="53" y="87" width="66" height="32" rx="6" fill="#ff705f"/><path d="M20 31H36M28 23V39M168 15H178M173 10V20"/></g><text x="67" y="109" font-family="Arial" font-size="19" font-weight="bold" fill="white">PDF</text></svg>
-<button class="primary" id="open">↑ &nbsp; Selecionar PDFs</button><p>ou arraste seus arquivos para cá</p></div>
+<input hidden type="file" multiple accept=".pdf,application/pdf" id="files"><div id="welcome">
+<h1>O que você quer fazer?</h1>
+<p>Escolha uma tarefa. Sem cadastro, direto no navegador.</p>
+<div id="tasks">
+<button id="open"><i>“ ”</i><b>Conversar com PDFs</b>Faça perguntas, continue a conversa e consulte as páginas citadas.<strong>Abrir documentos →</strong></button>
+<button id="pair"><i>⇄</i><b>Comparar versões</b>Confira o que entrou, saiu ou mudou entre dois PDFs, sem baixar IA.<strong>Escolher dois PDFs →</strong></button>
+<a href="./curriculo/"><i>Aa</i><b>Criar currículo</b>Responda por voz ou texto e baixe seu currículo em um dos oito modelos.<strong>Começar entrevista →</strong></a>
+<button id="editHome"><i>↻</i><b>Organizar PDFs</b>Junte arquivos, gire páginas, reconheça texto em imagens e exporte.<strong>Selecionar arquivos →</strong></button>
+</div>
+<div id="drop">Você também pode arrastar PDFs para cá.</div>
 <button id="demo">Experimentar com um PDF de exemplo →</button>
-<section>
-<article><b><span>⌕</span>Pesquisar</b>Busque também em PDFs digitalizados com OCR em português.</article>
-<article><b><span>↻</span>Organizar</b>Mude a ordem, gire ou remova páginas antes de salvar.</article>
-<article><b><span>⇩</span>Exportar</b>Baixe as páginas reunidas ou salve uma página separada.</article>
-</section></div>
-<div id="work" hidden>
-<nav><button id="add">+ Adicionar PDFs</button><button id="clear">Limpar sessão</button><button class="primary" id="save" style="margin-left:auto">Baixar PDF</button></nav>
+<button id="demoCompare">Ver duas versões de exemplo →</button></div><div id="work" hidden>
+<nav><button id="add">+ Adicionar PDFs</button><button id="clear">Limpar sessão</button><button class="primary" id="save" style="margin-left:auto">Baixar páginas reunidas</button></nav>
 <div id="scan" hidden>
 <b>Reconhecimento de texto · Português</b>
 <span id="missing"></span> <button id="batch">Reconhecer páginas sem texto</button>
 <div id="result" role="status"></div>
-</div><div id="assistant">
-<div class="aihead"><b>✦ &nbsp; Assistente de leitura</b><button id="enable">Ativar IA local</button></div>
-<p id="notice" role="status">Busque trechos agora ou ative o Qwen para gerar respostas. Download inicial de cerca de 1 GB via Hugging Face e GitHub. Requer WebGPU. Os PDFs ficam neste dispositivo.</p>
-<div id="options" hidden><label><input type="checkbox" checked id="whole" style="width:auto"> Analisar todos os PDFs abertos</label> · Desmarque para usar a busca rápida em até 4 trechos. A leitura completa pode levar vários minutos.</div><form id="ask"><input id="question" maxlength="350" required placeholder="Quais são os prazos?" aria-label="Pergunta sobre os PDFs"><button class="primary" id="send">Buscar trechos</button><button type="button" id="summary">Resumir página atual</button><button type="button" id="fullSummary" hidden>Resumir tudo</button></form><div id="coverage"></div><details id="notes" hidden><summary>Ver resultados por bloco</summary></details>
-<div id="answer" aria-live="polite"></div><details id="refs" hidden><summary>Fontes consultadas</summary><div id="sources"></div></details>
-</div><div id="layout"><aside><b id="count"></b><input type="search" id="search" placeholder="Pesquisar nos PDFs" aria-label="Pesquisar nos PDFs"><div id="list"></div></aside>
+</div><nav id="modes"><button id="chatTab">Conversa</button><button id="diffTab">Comparar versões</button><button id="pageTab">Organizar páginas</button></nav>
+<div id="compare" hidden>
+<b>Comparar o texto de dois PDFs</b>
+<p>As cores indicam o que saiu e o que entrou. A comparação ignora espaços e quebras de página. Imagens e formatação ficam de fora.</p>
+<div class="selectors"><label>Versão anterior<select id="old"></select></label><button id="swap" aria-label="Inverter versões">⇄</button><label>Nova versão<select id="new"></select></label><button id="compareNow" class="primary">Comparar</button></div>
+<p id="stats" role="status"></p><div id="changes"></div><button id="more" hidden>Mostrar mais alterações</button>
+</div>
+<div id="assistant">
+<div class="aihead"><b>Conversa com documentos</b><button id="newChat">Nova conversa</button></div>
+<div class="selectors"><label>Consultar<select id="scope"></select></label><label>IA no aparelho<select id="engine"><option value="cpu">Leve · CPU · ~400 MB</option><option value="gpu">Completa · WebGPU · ~1 GB</option></select></label><button class="primary" id="enable">Ativar IA local</button></div>
+<p id="notice" role="status">Ative a IA para conversar. O primeiro uso baixa o modelo. Sem IA, você pode buscar trechos e comparar arquivos.</p>
+<div id="thread"></div><div id="asked" hidden></div><div id="coverage"></div><details id="notes" hidden><summary>Ver resultados por bloco</summary></details>
+<div id="answer" aria-live="polite"></div><details id="refs" hidden><summary>Fontes consultadas</summary><div id="sources"></div></details><div id="options" hidden><label><input type="checkbox" checked id="whole" style="width:auto"> Ler todas as páginas selecionadas</label> · Desmarque para usar a busca rápida em até 4 trechos. A leitura completa pode levar vários minutos.</div><form id="ask"><input id="question" maxlength="350" required placeholder="Quais são os prazos?" aria-label="Pergunta sobre os PDFs"><button class="primary" id="send">Buscar trechos</button><button type="button" id="summary" hidden>Resumir página atual</button><button type="button" id="fullSummary" hidden>Resumir tudo</button></form></div><div id="layout"><aside><b id="count"></b><input type="search" id="search" placeholder="Pesquisar nos PDFs" aria-label="Pesquisar nos PDFs"><div id="list"></div></aside>
 <div id="viewer"><div class="row"><button id="up">↑ Subir</button><button id="down">↓ Descer</button><button id="rotate">↻ Girar</button><button id="one">OCR nesta página</button><button id="single">Baixar página</button><button id="remove">Remover</button></div><canvas></canvas><details id="review" hidden><summary>Conferir texto reconhecido</summary><div id="transcript"></div></details></div>
 </div></div></main>
-<script src="vendor/pdf-lib.min.js"></script><script type="module" src="app.js?v=4"></script></html>
+<script src="vendor/pdf-lib.min.js"></script><script type="module" src="app.js?v=10"></script></html>
+
+
 
 
 

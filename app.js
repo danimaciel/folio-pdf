@@ -74,7 +74,13 @@ function load(files){
  pages=pages.concat(batch)
  }catch{errors.push(file.name)}
  }
- if(pages.length>start){index=start;$("result").textContent="";resetAnswer();$('search').value='';await refresh()}
+ if(pages.length>start){index=start;filesChanged();$("result").textContent="";
+ if(!start)resetAnswer()
+ else{
+  if(generating)stopAI('Análise interrompida ao adicionar documentos. Ative a IA novamente.')
+  if(mode==='chat')$('notice').textContent='Arquivo adicionado. As próximas perguntas consultam todos os documentos. Selecione um arquivo para iniciar outra conversa.'
+ }
+ $('search').value='';await refresh()}
  if(errors.length)throw Error('Confira se os PDFs estão válidos e sem senha. Falha ao abrir '+errors.join(', '))
  })
 }
@@ -87,7 +93,7 @@ $('search').oninput=listing
 function move(delta){
  const target=index+delta
  pages.splice(target,0,pages.splice(index,1)[0])
- index=target;refresh()
+ index=target;groups=groups.map(g=>pages.filter(p=>p.doc===g[0].doc));if(mode==='diff')compare();refresh()
 }
 $('up').onclick=()=>move(-1)
 $('down').onclick=()=>move(1)
@@ -95,12 +101,12 @@ $('rotate').onclick=()=>{pages[index].turn+=90;refresh()}
 $('remove').onclick=()=>{
  $("result").textContent="";resetAnswer();const [p]=pages.splice(index,1)
  if(!pages.some(x=>x.reader===p.reader))p.reader.destroy()
- index=Math.max(0,Math.min(index,pages.length-1));refresh()
+ index=Math.max(0,Math.min(index,pages.length-1));filesChanged();refresh()
 }
 $('clear').onclick=()=>{
  if(!confirm('Descartar as alterações e fechar todos os documentos?'))return
  for(const reader of new Set(pages.map(p=>p.reader)))reader.destroy()
- pages=[];$("result").textContent="";resetAnswer();index=0;$('status').textContent='';refresh()
+ pages=[];mode='chat';filesChanged();$('changes').replaceChildren();$('result').textContent="";resetAnswer();index=0;$('status').textContent='';refresh()
 }
 function save(single){
  run(async()=>{
@@ -118,7 +124,7 @@ function save(single){
 }
 $('save').onclick=()=>save(false)
 $('single').onclick=()=>save(true)
-$('demo').onclick=async()=>{
+$('demo').onclick=async()=>{mode='chat';
  const doc=await PDFDocument.create()
  ;['Planejamento','Execução','Avaliação'].forEach((title,i)=>{
  const page=doc.addPage([540,680])
@@ -137,13 +143,15 @@ function stopAI(message){
  if(generating)$("coverage").append(" · Análise interrompida. Resultado parcial.")
  worker?.terminate()
  worker=null
+ controls(false);$('summary').hidden=true
  ready=generating=false; $("options").hidden=$("fullSummary").hidden=true
  $('enable').textContent='Ativar IA local'
  $('send').textContent='Buscar trechos'
  $('notice').textContent=message
 }
 function resetAnswer(){
- if(generating || !pages.length)stopAI('Ative a IA para gerar respostas no navegador. Download inicial de cerca de 1 GB. Requer WebGPU.')
+ resetThread()
+ if(generating || !pages.length)stopAI('Ative a IA para gerar respostas no navegador. Escolha o modelo leve ou completo antes do download.')
  clearReport()
  $('answer').replaceChildren()
  $('sources').replaceChildren()
@@ -151,19 +159,21 @@ function resetAnswer(){
 }
 $('enable').onclick=async()=>{
  if(worker)return stopAI('IA desligada. A busca por trechos continua disponível.')
- if(!navigator.gpu || !await navigator.gpu.requestAdapter().catch(()=>null)){
-  $('notice').textContent='WebGPU indisponível. Tente Chrome ou Edge atualizado com aceleração gráfica. A busca por trechos continua disponível.'
+ const cpu=$('engine').value==='cpu'
+ if(!cpu&&(!navigator.gpu || !await navigator.gpu.requestAdapter().catch(()=>null))){
+  $('notice').textContent='WebGPU indisponível. Escolha o modelo Leve e ative a IA de novo. A busca por trechos continua disponível.'
   return
  }
+ if(worker||!pages.length)return
  $('notice').textContent='Preparando o modelo…'
  $('enable').textContent='Cancelar download'
- worker=new Worker(new URL('./worker.js?v=3',import.meta.url),{type:'module'})
+ worker=new Worker(new URL('./worker.js?v=10',import.meta.url),{type:'module'})
  worker.onerror=()=>stopAI('Falha ao iniciar a IA. Verifique a conexão e a disponibilidade de memória gráfica.')
  worker.onmessage=({data})=>{
   if(data.error)return stopAI('Não foi possível concluir a operação. Verifique a conexão e a memória gráfica. Os trechos continuam disponíveis.')
-  if(data.text)$('notice').textContent='Carregando Qwen · '+Math.round(data.progress*100)+'% · '+data.text
+  if(data.text)$('notice').textContent='Preparando Qwen · '+Math.round(data.progress*100)+'% · Aguarde antes de perguntar.'
   if(data.ready){
-   ready=true; $("options").hidden=$("fullSummary").hidden=false
+   ready=true; $("summary").hidden=false; $("options").hidden=$("fullSummary").hidden=false
    $('send').textContent='Perguntar'
   }
   if(data.stage)$("notice").textContent=data.stage
@@ -176,22 +186,23 @@ $('enable').onclick=async()=>{
   }
   if(data.token)$('answer').append(data.token)
   if(data.ready||data.done){
-   generating=false
+   generating=false;controls(false)
+   if(data.done)turns.push({question:$('asked').textContent,answer:$('answer').textContent})
    $('enable').textContent='Desligar IA'
-   $('notice').textContent='Qwen ativo neste dispositivo. Confira as fontes antes de usar.'
+   $('notice').textContent='IA ativa. As últimas duas trocas ajudam a interpretar a próxima pergunta. Confira as fontes.'
    if(data.done && $("coverage").textContent)$("coverage").prepend("Análise concluída · ")
    if(data.done&&!$('answer').textContent)$('answer').textContent='O modelo não gerou uma resposta.'
   }
  }
- worker.postMessage({init:true})
+ controls(true);worker.postMessage({init:true,cpu})
 }
 function terms(text){
  return normalize(text).match(/[a-z0-9]+/g)?.filter(t=>!('a o os as e um uma uns umas de do da dos das para por que qual quais quem em no na nos nas como quando sao esta este esse essa ao com se sobre ha tem foram foi pdf documento'.split(' ').includes(t))).map(t=>t.length>4?t.replace(/s$/,''):t)||[]
 }
-function retrieve(question,summary){
+function retrieve(question,summary,selected){
  const keys=[...new Set(terms(question))]
  const chunks=[]
- for(const page of summary?[pages[index]]:pages){
+ for(const page of selected){
   for(let i=0;i<page.text.length;i+=540){
    const text=page.text.slice(i,i+620).trim()
    if(!text)continue
@@ -213,10 +224,17 @@ function ask(summary,all=false){
  if(generating)return
  const question=all?'Resuma os documentos em tópicos, incluindo os pontos principais, decisões e prazos.':summary?'Resuma esta página em tópicos.':$('question').value.trim()
  if(!question)return
+ if(!summary&&!all&&/^(?:por favor,? )?(?:(?:compare|comparar|mostre as diferencas|ver diferencas)(?: os| as| dois| estes| esses| arquivos| versoes| documentos| pdfs| entre| ambos| essas| duas)*|(?:o que mudou|quais (?:sao )?as diferencas)(?: entre (?:eles|os (?:dois )?(?:pdfs|documentos)|as (?:duas )?versoes))?)[?.! ]*$/.test(normalize(question))){
+  setMode('diff');$('question').value='';return
+ }
+ archive()
+ $('asked').textContent=question;$('asked').hidden=false
+ if(ready&&!summary&&!all)$('question').value=''
  clearReport()
- const selected=summary?[pages[index]]:pages
+ const scope=$('scope').value
+ const selected=summary?[pages[index]]:scope==='all'?pages:groups[scope]
  const complete=ready&&(all||summary||$('whole').checked)
- const {hits,blocks}=complete?collect(selected):{hits:retrieve(question,summary)}
+ const {hits,blocks}=complete?collect(selected):{hits:retrieve(question,summary,selected)}
  if(complete){
   const skipped=selected.filter(p=>!p.text.trim())
   $('coverage').textContent=(selected.length-skipped.length)+' de '+selected.length+' páginas com texto · '+blocks.length+' blocos'+(skipped.length?' · Sem texto reconhecido: '+skipped.map(p=>p.name+' p. '+p.n).join(', '):'')
@@ -238,13 +256,23 @@ function ask(summary,all=false){
   $('sources').append(b)
  })
  if(!ready){
-  $('answer').textContent=summary?'Ative a IA e clique novamente para resumir.':'Trechos encontrados por palavras-chave. Ative a IA para gerar uma resposta.'
+  $('refs').open=true
+  $('answer').textContent=summary?'Ative a IA e clique novamente para resumir.':'Busca por palavras-chave. Para conversar, toque em Ativar IA local e envie sua pergunta novamente.'
   return
  }
- generating=true
+ generating=true;controls(true)
+ const memory=turns.slice(-2).map(t=>'Pergunta anterior: '+t.question.slice(0,140)+' / Resposta anterior: '+t.answer.slice(0,230)).join('\n')
+ const prompt=memory&&!summary&&!all?'Histórico apenas para entender referências, não é fonte.\n'+memory+'\nPergunta atual: '+question:question
  $('enable').textContent='Interromper IA'
  $('notice').textContent='Gerando resposta localmente…'
- worker.postMessage({question,summarize:summary||all,blocks:blocks||[hits.map(({text},i)=>'['+(i+1)+'] '+text).join('\n')]})
+ const chunks=blocks||[hits.map(({text},i)=>'['+(i+1)+'] '+text).join('\n')]
+ let id=0
+ const labeled=chunks.map(block=>block.replace(/^\[(\d+)\] /gm,(match,n)=>{
+  if(Number(n)!==id+1||!hits[id])return match
+  const page=hits[id++].page
+  return match+'(PDF '+(groups.findIndex(g=>g[0].doc===page.doc)+1)+', página '+page.n+') '
+ }))
+ worker.postMessage({question:prompt,summarize:summary||all,blocks:labeled})
 }
 $('ask').onsubmit=e=>{e.preventDefault();ask(false)}
 $('summary').onclick=()=>ask(true)
@@ -318,7 +346,7 @@ async function recognize(targets){
   $('result').textContent='Não foi possível iniciar o OCR. Confira a conexão e recarregue a página.'
  }finally{
   engine?.terminate()
-  if(done){resetAnswer();$('question').value=question}
+  if(done){filesChanged();resetAnswer();$('question').value=question}
   busy=false
   $('scanning').close()
   listing()
@@ -331,4 +359,116 @@ $('one').onclick=()=>{
  if(!p.text.trim()||confirm('Substituir o texto desta página pelo resultado do OCR apenas nesta sessão?'))recognize([p])
 }
 
+
+
+let mode='chat',groups=[],diffWorker=null,turns=[]
+function jump(p){
+ if(!pages.includes(p))return
+ index=pages.indexOf(p);$('search').value='';refresh()
+ $('viewer').scrollIntoView({block:'start'})
+}
+function filesChanged(){
+ const byDoc=new Map()
+ for(const p of pages){
+  if(!byDoc.has(p.doc))byDoc.set(p.doc,[])
+  byDoc.get(p.doc).push(p)
+ }
+ groups=[...byDoc.values()]
+ for(const id of ['old','new','scope']){
+  const s=$(id)
+  s.replaceChildren()
+  if(id==='scope')s.add(new Option('Todos os documentos','all'))
+  groups.forEach((g,n)=>s.add(new Option((n+1)+' · '+g[0].name,String(n))))
+ }
+ $('new').selectedIndex=Math.min(1,groups.length-1)
+ setMode(mode)
+}
+function setMode(next){
+ mode=next
+ $('assistant').hidden=mode!=='chat'
+ $('compare').hidden=mode!=='diff'
+ for(const [id,name] of [['chatTab','chat'],['diffTab','diff'],['pageTab','page']]){
+  $(id).classList.toggle('primary',mode===name)
+  $(id).onclick=()=>setMode(name)
+ }
+ diffWorker?.terminate();diffWorker=null
+ if(mode==='diff')compare()
+ else $('changes').replaceChildren()
+}
+for(const [id,name] of [['open','chat'],['pair','diff'],['editHome','page']]){
+ $(id).onclick=()=>{mode=name;$('files').click()}
+}
+$('demoCompare').onclick=async()=>{
+ const files=[]
+ for(const newer of [false,true]){
+  const doc=await PDFDocument.create()
+  const page=doc.addPage()
+  page.drawText('Edital de oficinas\n\nInscrições até '+(newer?'27':'12')+' de março.\nTotal de vagas: '+(newer?'45':'30')+'.\n'+(newer?'Entrada gratuita.':'Taxa de inscrição: R$ 20.'),{x:42,y:735,size:19})
+  files.push(new File([await doc.save()],newer?'Edital novo.pdf':'Edital anterior.pdf'))
+ }
+ mode='diff';load(files)
+}
+function compare(){
+ diffWorker?.terminate();diffWorker=null
+ $('changes').replaceChildren();$('more').hidden=true
+ const a=groups[$('old').value],b=groups[$('new').value]
+ if(!a||!b||a===b){
+  $('stats').textContent=groups.length<2?'Use “Adicionar PDFs” para abrir a segunda versão.':'Selecione dois arquivos diferentes.'
+  return
+ }
+ const missing=[...a,...b].filter(p=>!p.text.trim()).length
+ const warn=missing?' Atenção! '+missing+' página(s) sem texto ficaram fora. Use o OCR para tentar incluí-las.':''
+ if(!a.some(p=>p.text.trim())||!b.some(p=>p.text.trim())){
+  $('stats').textContent='Não há texto suficiente nas duas versões. Reconheça as páginas com OCR.'
+  return
+ }
+ $('stats').textContent='Comparando…'
+ const worker=diffWorker=new Worker(new URL('diff.js',import.meta.url),{type:'module'})
+ worker.onerror=()=>{$('stats').textContent='Não foi possível comparar estes arquivos.'}
+ worker.onmessage=({data:{changes,rough}})=>{
+  if(worker!==diffWorker)return
+  worker.terminate()
+  $('stats').textContent=(rough?'Muitas alterações. Exibindo páginas diferentes na ordem atual.':changes.length?changes.length+' diferenças no texto.':'Nenhuma diferença no texto extraído.')+warn
+  let cursor=0
+  function more(){
+   for(const item of changes.slice(cursor,cursor+25)){
+    const el=document.createElement('article'),title=document.createElement('b')
+    title.textContent=rough?'Página diferente':item.old&&item.next?'Alteração':item.old?'Remoção':'Inclusão'
+    el.append(title)
+    for(const [entry,group,label,tag] of [[item.old,a,'Antes','del'],[item.next,b,'Depois','ins']]){
+     if(!entry)continue
+     const p=group[entry.page],button=document.createElement('button'),mark=document.createElement(tag)
+     mark.textContent=entry.text
+     button.append(label+' · '+p.name+' · pág. '+p.n+(entry.last>entry.page?' a '+group[entry.last].n:'')+'  ↗',document.createElement('br'),(entry.lead||'')+' ',mark,' '+(entry.tail||''))
+     button.onclick=()=>jump(p);el.append(button)
+    }
+    $('changes').append(el)
+   }
+   cursor+=25;$('more').hidden=cursor>=changes.length
+  }
+  $('more').onclick=more;more()
+ }
+ worker.postMessage([a,b].map(g=>g.map(p=>p.text)))
+}
+$('compareNow').onclick=$('old').onchange=$('new').onchange=compare
+$('swap').onclick=()=>{const n=$('old').value;$('old').value=$('new').value;$('new').value=n;compare()}
+function resetThread(){
+ turns=[];$('thread').replaceChildren();$('asked').hidden=true;$('asked').textContent=''
+}
+function archive(){
+ if(!$('asked').textContent)return
+ const el=document.createElement('section'),q=document.createElement('div')
+ q.className='bubble';q.textContent=$('asked').textContent
+ el.append(q,$('answer').textContent)
+ if($('sources').children.length){
+  const sources=document.createElement('details'),head=document.createElement('summary')
+  head.textContent='Fontes desta resposta';sources.append(head,...Array.from($('sources').children));el.append(sources)
+ }
+ $('thread').append(el);$('thread').scrollTop=$('thread').scrollHeight
+}
+function controls(lock){
+ for(const id of ['scope','send','summary','fullSummary','newChat'])$(id).disabled=lock
+ $('engine').disabled=!!worker
+}
+$('scope').onchange=$('newChat').onclick=()=>resetAnswer()
 
