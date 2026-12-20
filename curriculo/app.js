@@ -26,27 +26,37 @@ function closeProposal(){
  $('next').disabled=false
  $('suggest').hidden=false
 }
-$('suggest').onclick=()=>{
- if(rec){rec.stop();return}
- const s=professional(input.value,i===5)
- if(!s||s.length>input.maxLength){
-  $('status').textContent='Mantive suas palavras. Para tentar outra sugestão, escreva uma tarefa por linha, por exemplo “Eu atendia clientes”.'
-  return
+const checkedText=new Map()
+function propose(auto=false){
+ const result=reviewSpeech(input.value,i)
+ if(!result||auto&&!result.auto){
+  if(!auto)$('status').textContent='Não encontrei uma reformulação segura. Você pode editar sua resposta acima.'
+  return false
  }
  $('status').textContent=''
- $('suggestion').textContent=s
+ $('warning').textContent=result.warnings.join(' ')
+ $('suggestion').value=result.draft
+ $('suggestion').maxLength=input.maxLength
  $('proposal').hidden=false
  $('suggest').hidden=true
  $('next').disabled=true
- $('keep').focus()
+ $('proposal').scrollIntoView({block:'center'})
+ return true
+}
+$('suggest').onclick=()=>{
+ if(rec){rec.stop();return}
+ propose()
 }
 $('apply').onclick=()=>{
+ const draft=$('suggestion').value.trim()
+ if(!draft||draft.length>input.maxLength){$('warning').textContent='Confira se há texto e respeite o limite de '+input.maxLength+' caracteres.';return}
  originals.set(i,input.value)
- input.value=$('suggestion').textContent
+ input.value=draft
+ checkedText.set(i,draft)
  update()
- $('status').textContent='Sugestão aplicada. Você ainda pode editar o texto.'
+ $('status').textContent='Texto atualizado. Confira antes de continuar.'
 }
-$('keep').onclick=()=>{closeProposal();input.focus()}
+$('keep').onclick=()=>{checkedText.set(i,input.value);closeProposal();input.focus()}
 $('undo').onclick=()=>{
  if(rec)stop()
  input.value=originals.get(i)
@@ -57,7 +67,7 @@ $('undo').onclick=()=>{
 function update(){
  $("status").textContent=''
  closeProposal()
- $("rewrite").hidden=![3,5].includes(i)
+ $("rewrite").hidden=![3,4,5,6].includes(i)
  $("suggest").disabled=!input.value.trim()
  $("undo").hidden=!originals.has(i)
 
@@ -83,7 +93,7 @@ function show(n){closeProposal()
  $('listen').hidden=!window.speechSynthesis
  if(review){
   $('title').textContent='Confira seu currículo'
-  $('hint').textContent='O PDF usa suas palavras. Corrija a transcrição e os dados de contato. Campos vazios ficam de fora.'
+  $('hint').textContent='Confira os textos aprovados e os dados de contato. Campos vazios ficam de fora.'
   fields.forEach(([label],j)=>{
    const row=document.createElement('div'),p=document.createElement('p'),b=document.createElement('b'),btn=document.createElement('button')
    b.textContent=label
@@ -112,7 +122,7 @@ $('back').onclick=()=>{
  if(editing){if(priorOriginal===undefined)originals.delete(i);else originals.set(i,priorOriginal);answers[i]=previous;editing=false;show(fields.length)}
  else show(i-1)
 }
-$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');previous=priorOriginal=null;originals.clear();$("suggestion").textContent="";editing=allowed=false;show(0)}}
+$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');previous=priorOriginal=null;originals.clear();checkedText.clear();$("suggestion").value="";$("warning").textContent="";editing=allowed=false;show(0)}}
 $('listen').onclick=()=>{
  stop()
  const message=new SpeechSynthesisUtterance($('title').textContent+'. '+$('hint').textContent)
@@ -155,6 +165,7 @@ $('next').onclick=async()=>{
  if(i<fields.length){
   update()
   if(i<2&&!answers[i].trim()){$('status').textContent='Preencha este campo para continuar.';input.focus();return}
+  if(i>=3&&input.value.trim()&&checkedText.get(i)!==input.value&&propose(true))return
   const n=editing?fields.length:i+1
   editing=false;show(n);return
  }
@@ -219,6 +230,7 @@ async function build(values){
  })
  return doc.save()
 }
+
 
 
 
