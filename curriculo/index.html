@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Currículo por voz ou texto · Fólio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6fc;color:#222342;font:16px/1.5 system-ui}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{background:white;border-bottom:1px solid #e5e3ef;padding:14px 5%}a{color:#5241b1;text-decoration:none;font-weight:600}header a:first-child{font-size:23px;color:#232341;letter-spacing:-1px}i{background:#6046da;color:white;padding:2px 11px;border-radius:10px;margin-right:8px}main{width:min(94%,640px);margin:clamp(12px,4vw,42px) auto}article{background:white;border:1px solid #e3e1ef;border-radius:22px;padding:clamp(16px,4vw,32px);box-shadow:0 12px 42px #33277308}h1{font-size:clamp(24px,5vw,32px);line-height:1.16;letter-spacing:-.8px;margin:18px 0 8px}p,footer{color:#555872;margin:8px 0 16px}footer{font-size:14px;padding:12px}b{color:#6046da;font-size:14px}progress{width:100%;height:10px;accent-color:#6046da}button,textarea{font:inherit;border:1px solid #d7d6e6;border-radius:12px;background:white;color:inherit;padding:11px 14px;max-width:100%}button{font-weight:600;cursor:pointer;min-height:46px}button:disabled{opacity:.55}button:hover{border-color:#624be0}button:focus-visible,textarea:focus-visible{outline:3px solid #927cf5}textarea{width:100%;resize:vertical;margin:10px 0;display:block}.primary{color:white;background:#5b42d4;border:0;flex:1}#mic{background:#eeeaff;color:#4930ae;display:flex;gap:10px;justify-content:center;align-items:center;width:100%;border:0}#mic[hidden]{display:none}#mic.on{background:#ffe5e6;color:#9f202b}#status{color:#863421;font-size:15px;margin:10px 0}#listen,#erase,.edit{font-size:14px;color:#513eb1;border:0;padding:6px;background:none}#disclosure{font-size:14px;margin:10px 0}nav{margin-top:16px}#fields div{display:flex;justify-content:space-between;align-items:start;border-bottom:1px solid #eceaf4;padding:10px 0;gap:10px}#fields p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}#fields b{display:block}.edit{flex-shrink:0}dialog{max-width:min(90%,440px);border:0;border-radius:18px;padding:24px;color:inherit}dialog::backdrop{background:#201d4180}#download{display:block;text-align:center;padding:12px}#download[hidden]{display:none}
+</style>
+<header><a href="../"><i>F</i>Fólio</a><a href="../">Ferramentas de PDF</a></header>
+<main><article>
+<div class="line"><b id="step"></b><button id="listen">▷ Ouvir pergunta</button></div>
+<progress id="bar" aria-label="Etapa"></progress>
+<h1 id="title" tabindex="-1"></h1><p id="hint"></p>
+<div id="entry">
+<button id="mic"><svg width="21" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v4"/></svg><span id="label">Falar resposta</span></button>
+<p id="disclosure"></p>
+<textarea id="value" rows="3" aria-labelledby="title" placeholder="Ou escreva aqui"></textarea>
+<div class="line"><small id="count"></small><button id="erase">Apagar resposta</button></div>
+</div>
+<div id="fields"></div>
+<div id="status" role="status"></div>
+<nav><button id="back">Voltar</button><button id="next" class="primary"></button></nav>
+<a id="download" hidden download="curriculo.pdf">Abrir ou salvar PDF novamente</a>
+</article>
+<footer>Grátis e sem cadastro. Seus dados ficam nesta aba até você sair ou recarregar. Confira o telefone e o e-mail antes de baixar. Evite informar CPF, RG e endereço completo.
+<div class="line"><button id="clear">Limpar currículo</button></div></footer>
+</main>
+<dialog id="permission"><h2>Usar o microfone?</h2><p>O navegador pode enviar sua voz ao serviço de reconhecimento do fabricante. O Fólio não guarda a gravação. Para evitar esse envio, digite suas respostas.</p><nav><button id="cancel">Digitar</button><button class="primary" id="accept">Usar voz</button></nav></dialog>
+<script src="../vendor/pdf-lib.min.js"></script><script src="app.js"></script></html>

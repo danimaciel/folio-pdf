@@ -1,0 +1,180 @@
+const $=id=>document.getElementById(id)
+const fields=[
+ ['Nome','Como você se chama?','Diga seu nome como quer que apareça no currículo.',100],
+ ['Contato','Como podem falar com você?','Informe telefone com DDD ou e-mail. Você também pode incluir sua cidade e estado.',220],
+ ['Objetivo','Que trabalho você procura?','Por exemplo, atendente de loja ou auxiliar de cozinha.',250],
+ ['Experiência','Onde você já trabalhou?','Inclua trabalhos informais. Conte o que fez, onde e por quanto tempo. Pode falar várias vezes. Se busca seu primeiro emprego, pode pular.',4000],
+ ['Formação','Até onde você estudou?','Informe o curso, a escola e se já terminou ou ainda está estudando.',1000],
+ ['Habilidades','O que você sabe fazer?','Pense no que faz no dia a dia, como organizar estoque, cuidar de crianças ou atender clientes.',1200],
+ ['Cursos e projetos','Quer incluir cursos ou projetos?','Vale mencionar cursos livres, trabalho voluntário ou projetos da escola.',1500]
+]
+const answers=fields.map(()=>'')
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
+let previous, i=0,editing=false,allowed=false,rec=null,url
+const input=$('value')
+function stop(){
+ window.speechSynthesis?.cancel()
+ if(rec){const r=rec;rec=null;r.abort()}
+ input.readOnly=false
+ $('mic').classList.remove('on')
+ $('label').textContent='Falar resposta'
+}
+function update(){
+ answers[i]=input.value
+ $('count').textContent=input.value.length+' / '+fields[i][3]
+ $('next').textContent=editing?'Salvar e revisar':!input.value.trim()&&i>1?'Pular':i===fields.length-1?'Revisar':'Continuar →'
+}
+function show(n){
+ stop()
+ i=n
+ $("back").textContent=editing?"Cancelar":"Voltar"
+ if(url){URL.revokeObjectURL(url);url=null}
+ $('download').hidden=true
+ $('status').textContent=''
+ const review=i===fields.length
+ $('entry').hidden=review
+ $('fields').replaceChildren()
+ $('back').hidden=!i&&!editing
+ $('step').textContent=review?'Currículo · Revisão':'Currículo · '+(i+1)+' de '+fields.length
+ $('bar').max=fields.length
+ $('bar').value=Math.min(i+1,fields.length)
+ $('listen').hidden=!window.speechSynthesis
+ if(review){
+  $('title').textContent='Confira seu currículo'
+  $('hint').textContent='O PDF usa suas palavras. Corrija a transcrição e os dados de contato. Campos vazios ficam de fora.'
+  fields.forEach(([label],j)=>{
+   const row=document.createElement('div'),p=document.createElement('p'),b=document.createElement('b'),btn=document.createElement('button')
+   b.textContent=label
+   p.append(b,answers[j].trim()||'Não informado')
+   btn.textContent='Editar';btn.className='edit';btn.setAttribute('aria-label','Editar '+label)
+   btn.onclick=()=>{previous=answers[j];editing=true;show(j)}
+   row.append(p,btn);$('fields').append(row)
+  })
+  $('next').textContent='Baixar PDF'
+ }else{
+  const [,question,hint,max]=fields[i]
+  $('title').textContent=question
+  $('hint').textContent=hint
+  input.maxLength=max;input.value=answers[i]
+  input.rows=i<3?3:5
+  $('mic').hidden=!Speech
+  $('disclosure').textContent=Speech?'Fale como quer que o texto apareça. Toque de novo para parar.':'Use o microfone do teclado do celular ou digite sua resposta.'
+  update()
+ }
+ $('title').focus({preventScroll:true})
+ window.scrollTo(0,0)
+}
+input.oninput=update
+$('erase').onclick=()=>{stop();input.value='';update();input.focus()}
+$('back').onclick=()=>{
+ if(editing){answers[i]=previous;editing=false;show(fields.length)}
+ else show(i-1)
+}
+$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');previous=null;editing=allowed=false;show(0)}}
+$('listen').onclick=()=>{
+ stop()
+ const message=new SpeechSynthesisUtterance($('title').textContent+'. '+$('hint').textContent)
+ message.lang='pt-BR';speechSynthesis.speak(message)
+}
+function speak(){
+ stop()
+ const r=new Speech()
+ rec=r;r.lang='pt-BR';r.interimResults=false;r.continuous=false
+ input.readOnly=true
+ $('mic').classList.add('on');$('label').textContent='Parar de ouvir'
+ $('status').textContent='Ouvindo…'
+ const fail=()=>{
+  if(rec!==r)return
+  stop()
+  $('status').textContent='Não consegui ouvir. Confira a permissão do microfone ou use o ditado do teclado.'
+ }
+ r.onerror=fail
+ r.onresult=e=>{
+  if(rec!==r)return
+  const phrase=e.results[e.resultIndex][0].transcript.trim()
+  const value=[input.value.trim(),phrase].filter(Boolean).join(i===3?'\n':' ')
+  if(value.length>input.maxLength){$('status').textContent='A fala passou do limite. Tente uma frase menor.';return}
+  input.value=value;update()
+  $('status').textContent='Confira o texto antes de continuar.'
+ }
+ r.onend=()=>{if(rec===r){stop();if($('status').textContent==='Ouvindo…')$('status').textContent='Não ouvi uma resposta. Tente de novo.'}}
+ try{r.start()}catch{fail()}
+}
+$('mic').onclick=()=>{
+ if(rec)return rec.stop()
+ if(!allowed)return $('permission').showModal()
+ speak()
+}
+$('cancel').onclick=()=>$('permission').close()
+$('accept').onclick=()=>{$('permission').close();allowed=true;speak()}
+window.addEventListener('pagehide',stop)
+$('next').onclick=async()=>{
+ if(rec){rec.stop();$('status').textContent='Confira a transcrição e toque novamente para continuar.';return}
+ if(i<fields.length){
+  update()
+  if(i<2&&!answers[i].trim()){$('status').textContent='Preencha este campo para continuar.';input.focus();return}
+  const n=editing?fields.length:i+1
+  editing=false;show(n);return
+ }
+ const missing=answers.findIndex((s,j)=>j<2&&!s.trim())
+ if(missing>=0){previous=answers[missing];editing=true;show(missing);return}
+ if(!answers.slice(2).some(s=>s.trim())){$('status').textContent='Inclua pelo menos um objetivo, experiência, formação, habilidade ou curso.';return}
+ $('next').disabled=true
+ try{
+  const bytes=await build(answers.map(s=>s.trim().normalize('NFC')))
+  if(url)URL.revokeObjectURL(url)
+  url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}))
+  const a=$('download');a.href=url;a.hidden=false;a.click()
+  $('status').textContent='PDF pronto. Se abrir uma prévia, use Compartilhar ou Salvar em Arquivos.'
+ }catch(e){$('status').textContent=e.message}
+ finally{$('next').disabled=false}
+}
+show(0)
+async function build(values){
+ const {PDFDocument,StandardFonts,rgb}=PDFLib
+ const doc=await PDFDocument.create()
+ const normal=await doc.embedFont(StandardFonts.Helvetica)
+ const bold=await doc.embedFont(StandardFonts.HelveticaBold)
+ const ink=rgb(.12,.16,.24),accent=rgb(.28,.2,.65)
+ let page,y
+ function fresh(){
+  page=doc.addPage([595,842]);y=765
+  page.drawRectangle({x:50,y:796,width:64,height:4,color:accent})
+  page.drawText(String(doc.getPageCount()),{x:535,y:28,size:9,font:normal,color:ink})
+ }
+ function write(text,font,size,color){
+  for(const paragraph of text.split(/\n+/)){
+   let line=''
+   function flush(){
+    if(y<56)fresh()
+    page.drawText(line,{x:50,y,font,size,color})
+    y-=size*1.5;line=''
+   }
+   for(const word of paragraph.trim().split(/\s+/)){
+    const next=line?line+' '+word:word
+    if(font.widthOfTextAtSize(next,size)<=492){line=next;continue}
+    if(line)flush()
+    for(const char of word){
+     if(font.widthOfTextAtSize(line+char,size)>492)flush()
+     line+=char
+    }
+   }
+   if(line)flush()
+  }
+ }
+ fresh()
+ values.forEach((s,j)=>{
+  if(!s)return
+  try{
+   if(j>1){
+    y-=20
+    if(y<98)fresh()
+    write(fields[j][0].toUpperCase(),bold,11,accent)
+    y-=4
+   }
+   write(s,j?normal:bold,j?12:24,ink)
+  }catch{throw Error('Confira o campo '+fields[j][0]+'. Remova emojis ou caracteres especiais que a fonte do PDF não suporta.')}
+ })
+ return doc.save()
+}
+
