@@ -134,15 +134,17 @@ $('demo').onclick=async()=>{
 
 let worker, ready=false, generating=false
 function stopAI(message){
+ if(generating)$("coverage").append(" · Análise interrompida. Resultado parcial.")
  worker?.terminate()
  worker=null
- ready=generating=false
+ ready=generating=false; $("options").hidden=$("fullSummary").hidden=true
  $('enable').textContent='Ativar IA local'
  $('send').textContent='Buscar trechos'
  $('notice').textContent=message
 }
 function resetAnswer(){
  if(generating || !pages.length)stopAI('Ative a IA para gerar respostas no navegador. Download inicial de cerca de 1 GB. Requer WebGPU.')
+ clearReport()
  $('answer').replaceChildren()
  $('sources').replaceChildren()
  $('question').value=''
@@ -155,20 +157,29 @@ $('enable').onclick=async()=>{
  }
  $('notice').textContent='Preparando o modelo…'
  $('enable').textContent='Cancelar download'
- worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'})
+ worker=new Worker(new URL('./worker.js?v=2',import.meta.url),{type:'module'})
  worker.onerror=()=>stopAI('Falha ao iniciar a IA. Verifique a conexão e a disponibilidade de memória gráfica.')
  worker.onmessage=({data})=>{
   if(data.error)return stopAI('Não foi possível concluir a operação. Verifique a conexão e a memória gráfica. Os trechos continuam disponíveis.')
   if(data.text)$('notice').textContent='Carregando Qwen · '+Math.round(data.progress*100)+'% · '+data.text
   if(data.ready){
-   ready=true
+   ready=true; $("options").hidden=$("fullSummary").hidden=false
    $('send').textContent='Perguntar'
+  }
+  if(data.stage)$("notice").textContent=data.stage
+  if(data.limited)$("coverage").append(" · Um resultado atingiu o limite de geração.")
+  if(data.note){
+   $("notes").hidden=false
+   const el=document.createElement("div")
+   el.textContent="Bloco "+(data.i+1)+" · "+data.note
+   $("notes").append(el)
   }
   if(data.token)$('answer').append(data.token)
   if(data.ready||data.done){
    generating=false
    $('enable').textContent='Desligar IA'
-   $('notice').textContent='Qwen ativo neste dispositivo. Cada resposta usa até quatro trechos. Confira as fontes antes de usar.'
+   $('notice').textContent='Qwen ativo neste dispositivo. Confira as fontes antes de usar.'
+   if(data.done && $("coverage").textContent)$("coverage").prepend("Análise concluída · ")
    if(data.done&&!$('answer').textContent)$('answer').textContent='O modelo não gerou uma resposta.'
   }
  }
@@ -192,11 +203,26 @@ function retrieve(question,summary){
  }
  return chunks.sort((a,b)=>b.score-a.score).slice(0,4)
 }
-function ask(summary){
+import {collect} from './collect.mjs'
+function clearReport(){
+ $('coverage').textContent=''
+ $('notes').hidden=$('refs').hidden=true
+ $('notes').querySelectorAll('div').forEach(el=>el.remove())
+}
+function ask(summary,all=false){
  if(generating)return
- const question=summary?'Resuma os trechos desta página em tópicos.':$('question').value.trim()
+ const question=all?'Resuma os documentos em tópicos, incluindo os pontos principais, decisões e prazos.':summary?'Resuma esta página em tópicos.':$('question').value.trim()
  if(!question)return
- const hits=retrieve(question,summary)
+ clearReport()
+ const selected=summary?[pages[index]]:pages
+ const complete=ready&&(all||summary||$('whole').checked)
+ const {hits,blocks}=complete?collect(selected):{hits:retrieve(question,summary)}
+ if(complete){
+  const skipped=selected.filter(p=>!p.text.trim())
+  $('coverage').textContent=(selected.length-skipped.length)+' de '+selected.length+' páginas com texto · '+blocks.length+' blocos'+(skipped.length?' · Sem texto selecionável (OCR necessário): '+skipped.map(p=>p.name+' p. '+p.n).join(', '):'')
+ }
+ $('refs').hidden=!hits.length
+ $('refs').open=hits.length<=6
  $('sources').replaceChildren()
  $('answer').textContent=''
  if(!hits.length){
@@ -218,8 +244,12 @@ function ask(summary){
  generating=true
  $('enable').textContent='Interromper IA'
  $('notice').textContent='Gerando resposta localmente…'
- worker.postMessage({question,context:hits.map(({text},i)=>'['+(i+1)+'] '+text).join('\n')})
+ worker.postMessage({question,blocks:blocks||[hits.map(({text},i)=>'['+(i+1)+'] '+text).join('\n')]})
 }
 $('ask').onsubmit=e=>{e.preventDefault();ask(false)}
 $('summary').onclick=()=>ask(true)
+
+
+$("fullSummary").onclick=()=>ask(false,true)
+
 

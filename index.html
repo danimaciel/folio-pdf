@@ -28,10 +28,11 @@
 <div id="assistant">
 <div class="aihead"><b>✦ &nbsp; Assistente de leitura</b><button id="enable">Ativar IA local</button></div>
 <p id="notice" role="status">Busque trechos agora ou ative o Qwen para gerar respostas. Download inicial de cerca de 1 GB via Hugging Face e GitHub. Requer WebGPU. Os PDFs ficam neste dispositivo.</p>
-<form id="ask"><input id="question" maxlength="350" required placeholder="Quais são os prazos?" aria-label="Pergunta sobre os PDFs"><button class="primary" id="send">Buscar trechos</button><button type="button" id="summary">Resumir página atual</button></form>
-<div id="answer" aria-live="polite"></div><div id="sources"></div>
+<div id="options" hidden><label><input type="checkbox" checked id="whole" style="width:auto"> Analisar todos os PDFs abertos</label> · Desmarque para usar a busca rápida em até 4 trechos. A leitura completa pode levar vários minutos.</div><form id="ask"><input id="question" maxlength="350" required placeholder="Quais são os prazos?" aria-label="Pergunta sobre os PDFs"><button class="primary" id="send">Buscar trechos</button><button type="button" id="summary">Resumir página atual</button><button type="button" id="fullSummary" hidden>Resumir tudo</button></form><div id="coverage"></div><details id="notes" hidden><summary>Ver resultados por bloco</summary></details>
+<div id="answer" aria-live="polite"></div><details id="refs" hidden><summary>Fontes consultadas</summary><div id="sources"></div></details>
 </div><div id="layout"><aside><b id="count"></b><input type="search" id="search" placeholder="Pesquisar nos PDFs" aria-label="Pesquisar nos PDFs"><div id="list"></div></aside>
 <div id="viewer"><div class="row"><button id="up">↑ Subir</button><button id="down">↓ Descer</button><button id="rotate">↻ Girar</button><button id="single">Baixar página</button><button id="remove">Remover</button></div><canvas></canvas></div>
 </div></div></main>
-<script src="vendor/pdf-lib.min.js"></script><script type="module" src="app.js"></script></html>
+<script src="vendor/pdf-lib.min.js"></script><script type="module" src="app.js?v=2"></script></html>
+
 

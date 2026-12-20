@@ -9,3 +9,7 @@
 #sources button{background:#f6f5ff;text-align:left;overflow-wrap:anywhere;flex:1 1 210px;min-width:0}
 #sources em{font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #notice{overflow-wrap:anywhere}
+#options,#coverage,#notes,#refs{margin:12px 0;font-size:14px;color:#514b75}
+summary{cursor:pointer;font-weight:600}
+#notes div{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
+#sources{max-height:310px;overflow:auto}
