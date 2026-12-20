@@ -1,0 +1,20 @@
+#layout [hidden]{display:none}
+#gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#gallery button{padding:9px 2px;font-size:13px;line-height:1.15;overflow-wrap:anywhere}
+#gallery button[aria-pressed=true]{background:#f1edff;box-shadow:inset 0 0 0 2px #6046da}
+#gallery svg{display:block;margin:0 auto 6px;width:44px;height:56px;box-shadow:0 1px 4px #26254633}
+#layout p,#noticePDF{font-size:14px;margin:9px 0 14px}
+#noticePDF{color:#49366e;overflow-wrap:anywhere}
+#paper{border-radius:12px;background:#e7e8f2;padding:10px;overflow:auto;max-height:75vh}
+#paper canvas{display:block;width:100%;box-shadow:0 2px 8px #10123922}
+#paper.large canvas{width:210%}
+#paging{margin:6px 0 14px}
+#colors{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0}
+#colors button{height:44px;width:44px;padding:0;border-radius:50%;border:4px solid white;color:white}
+#colors button[aria-pressed=true]{outline:2px solid #272449}
+#layout select{font:inherit;padding:8px;border-radius:10px;background:white;color:inherit;border:1px solid #ddd}
+#command{background:#eeeaff;color:#4930ae}
+#getPDF{width:100%}
+#layout h2{font-size:19px;margin-top:24px}
+#layout button{font-size:15px}
+@media(max-width:410px){#layout #gallery button{font-size:12px}#layout .line{gap:5px}#layout button{padding:10px;font-size:14px}}

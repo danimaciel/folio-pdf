@@ -86,6 +86,7 @@ function show(n){closeProposal()
  $("interview").hidden=i<2
  $("aiBar").hidden=i<2
  const review=i===fields.length
+ if(window.designer)designer.show(review)
  $('entry').hidden=review
  $('fields').replaceChildren()
  $('back').hidden=!i&&!editing
@@ -94,8 +95,8 @@ function show(n){closeProposal()
  $('bar').value=Math.min(i+1,fields.length)
  $('listen').hidden=!window.speechSynthesis
  if(review){
-  $('title').textContent='Confira seu currículo'
-  $('hint').textContent='Confira os textos aprovados e os dados de contato. Campos vazios ficam de fora.'
+  $('title').textContent='Escolha o modelo'
+  $('hint').textContent='Veja o PDF, personalize o visual e revise os dados abaixo.'
   fields.forEach(([label],j)=>{
    const row=document.createElement('div'),p=document.createElement('p'),b=document.createElement('b'),btn=document.createElement('button')
    b.textContent=label
@@ -124,7 +125,7 @@ $('back').onclick=()=>{
  if(editing){if(priorOriginal===undefined)originals.delete(i);else originals.set(i,priorOriginal);answers[i]=previous;editing=false;show(fields.length)}
  else show(i-1)
 }
-$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');resetInterview();previous=priorOriginal=null;originals.clear();checkedText.clear();$("suggestion").value="";$("warning").textContent="";editing=allowed=false;show(0)}}
+$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');resetInterview();designer.clear();previous=priorOriginal=null;originals.clear();checkedText.clear();$("suggestion").value="";$("warning").textContent="";editing=allowed=false;show(0)}}
 $('listen').onclick=()=>{
  stop()
  const message=new SpeechSynthesisUtterance($('title').textContent+'. '+$('hint').textContent)
@@ -160,7 +161,7 @@ $('mic').onclick=()=>{
  speak()
 }
 $('cancel').onclick=()=>$('permission').close()
-$('accept').onclick=()=>{$('permission').close();allowed=true;if($("talk").open)dictateAnswer();else if($("quiz").open)startQuizVoice();else speak()}
+$('accept').onclick=()=>{$('permission').close();allowed=true;if(i===fields.length)designer.listen();else if($("talk").open)dictateAnswer();else if($("quiz").open)startQuizVoice();else speak()}
 window.addEventListener('pagehide',stop)
 $('next').onclick=async()=>{
  if(rec){rec.stop();$('status').textContent='Confira a transcrição e toque novamente para continuar.';return}
@@ -174,68 +175,6 @@ $('next').onclick=async()=>{
  const missing=answers.findIndex((s,j)=>j<2&&!s.trim())
  if(missing>=0){previous=answers[missing];editing=true;show(missing);return}
  if(!answers.slice(2).some(s=>s.trim())){$('status').textContent='Inclua pelo menos um objetivo, experiência, formação, habilidade ou curso.';return}
- $('next').disabled=true
- try{
-  const bytes=await build(answers.map(s=>s.trim().normalize('NFC')))
-  if(url)URL.revokeObjectURL(url)
-  url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}))
-  const a=$('download');a.href=url;a.hidden=false;a.click()
-  $('status').textContent='PDF pronto. Se abrir uma prévia, use Compartilhar ou Salvar em Arquivos.'
- }catch(e){$('status').textContent=e.message}
- finally{$('next').disabled=false}
+ designer.download()
 }
 show(0)
-async function build(values){
- const {PDFDocument,StandardFonts,rgb}=PDFLib
- const doc=await PDFDocument.create()
- const normal=await doc.embedFont(StandardFonts.Helvetica)
- const bold=await doc.embedFont(StandardFonts.HelveticaBold)
- const ink=rgb(.12,.16,.24),accent=rgb(.28,.2,.65)
- let page,y
- function fresh(){
-  page=doc.addPage([595,842]);y=765
-  page.drawRectangle({x:50,y:796,width:64,height:4,color:accent})
-  page.drawText(String(doc.getPageCount()),{x:535,y:28,size:9,font:normal,color:ink})
- }
- function write(text,font,size,color){
-  for(const paragraph of text.split(/\n+/)){
-   let line=''
-   function flush(){
-    if(y<56)fresh()
-    page.drawText(line,{x:50,y,font,size,color})
-    y-=size*1.5;line=''
-   }
-   for(const word of paragraph.trim().split(/\s+/)){
-    const next=line?line+' '+word:word
-    if(font.widthOfTextAtSize(next,size)<=492){line=next;continue}
-    if(line)flush()
-    for(const char of word){
-     if(font.widthOfTextAtSize(line+char,size)>492)flush()
-     line+=char
-    }
-   }
-   if(line)flush()
-  }
- }
- fresh()
- values.forEach((s,j)=>{
-  if(!s)return
-  try{
-   if(j>1){
-    y-=20
-    if(y<98)fresh()
-    write(fields[j][0].toUpperCase(),bold,11,accent)
-    y-=4
-   }
-   write(s,j?normal:bold,j?12:24,ink)
-  }catch{throw Error('Confira o campo '+fields[j][0]+'. Remova emojis ou caracteres especiais que a fonte do PDF não suporta.')}
- })
- return doc.save()
-}
-
-
-
-
-
-
-
