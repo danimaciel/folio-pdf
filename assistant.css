@@ -13,3 +13,11 @@
 summary{cursor:pointer;font-weight:600}
 #notes div{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
 #sources{max-height:310px;overflow:auto}
+#scan,dialog,#review{background:white;border:1px solid #dcd8fa;border-radius:16px;padding:18px;margin-bottom:14px;overflow-wrap:anywhere}
+#scan button{color:#5641bf;margin:6px 0}
+#result,#missing{font-size:14px;color:#514b75}
+dialog{width:min(420px,90%);margin:auto;color:#222440}
+dialog::backdrop{background:#201c4259}
+progress{display:block;width:100%;accent-color:#6046da;margin:16px 0}
+#review{text-align:left;margin-top:12px}
+#transcript{white-space:pre-wrap;max-height:300px;overflow:auto}

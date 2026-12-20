@@ -11,7 +11,7 @@ function listing(){
   const pos=normalize(text).indexOf(q)
   if(pos<0 && !normalize(name).includes(q))return
   const btn=document.createElement('button')
-  btn.textContent=(i+1)+'. '+name+' · pág. '+n
+  btn.textContent=(i+1)+'. '+name+' · pág. '+n+(pages[i].ocr?' · OCR':'')
   if(q && pos>=0){
    const excerpt=document.createElement('em')
    excerpt.textContent=text.slice(Math.max(0,pos-32),pos+q.length+65)
@@ -24,7 +24,7 @@ function listing(){
  if(!list.children.length)list.textContent='Nenhum resultado. Páginas digitalizadas podem exigir OCR.'
 }
 async function refresh(){
- const ticket=++version, p=pages[index]
+ updateScan();const ticket=++version, p=pages[index]
  $('welcome').hidden=!!p
  $('work').hidden=!p
  listing()
@@ -74,7 +74,7 @@ function load(files){
  pages=pages.concat(batch)
  }catch{errors.push(file.name)}
  }
- if(pages.length>start){index=start;resetAnswer();$('search').value='';await refresh()}
+ if(pages.length>start){index=start;$("result").textContent="";resetAnswer();$('search').value='';await refresh()}
  if(errors.length)throw Error('Confira se os PDFs estão válidos e sem senha. Falha ao abrir '+errors.join(', '))
  })
 }
@@ -93,14 +93,14 @@ $('up').onclick=()=>move(-1)
 $('down').onclick=()=>move(1)
 $('rotate').onclick=()=>{pages[index].turn+=90;refresh()}
 $('remove').onclick=()=>{
- resetAnswer();const [p]=pages.splice(index,1)
+ $("result").textContent="";resetAnswer();const [p]=pages.splice(index,1)
  if(!pages.some(x=>x.reader===p.reader))p.reader.destroy()
  index=Math.max(0,Math.min(index,pages.length-1));refresh()
 }
 $('clear').onclick=()=>{
  if(!confirm('Descartar as alterações e fechar todos os documentos?'))return
  for(const reader of new Set(pages.map(p=>p.reader)))reader.destroy()
- pages=[];resetAnswer();index=0;$('status').textContent='';refresh()
+ pages=[];$("result").textContent="";resetAnswer();index=0;$('status').textContent='';refresh()
 }
 function save(single){
  run(async()=>{
@@ -219,19 +219,19 @@ function ask(summary,all=false){
  const {hits,blocks}=complete?collect(selected):{hits:retrieve(question,summary)}
  if(complete){
   const skipped=selected.filter(p=>!p.text.trim())
-  $('coverage').textContent=(selected.length-skipped.length)+' de '+selected.length+' páginas com texto · '+blocks.length+' blocos'+(skipped.length?' · Sem texto selecionável (OCR necessário): '+skipped.map(p=>p.name+' p. '+p.n).join(', '):'')
+  $('coverage').textContent=(selected.length-skipped.length)+' de '+selected.length+' páginas com texto · '+blocks.length+' blocos'+(skipped.length?' · Sem texto reconhecido: '+skipped.map(p=>p.name+' p. '+p.n).join(', '):'')
  }
  $('refs').hidden=!hits.length
  $('refs').open=hits.length<=6
  $('sources').replaceChildren()
  $('answer').textContent=''
  if(!hits.length){
-  $('answer').textContent='Nenhum trecho encontrado. Tente outras palavras ou confira se o PDF contém texto selecionável.'
+  $('answer').textContent='Nenhum trecho encontrado. Tente outras palavras ou use o OCR nas páginas digitalizadas.'
   return
  }
  hits.forEach(({page,text},i)=>{
   const b=document.createElement('button'), snippet=document.createElement('em')
-  b.textContent='['+(i+1)+'] '+page.name+' · pág. '+page.n
+  b.textContent='['+(i+1)+'] '+page.name+' · pág. '+page.n+(page.ocr?' · OCR':'')
   snippet.textContent=text
   b.append(snippet)
   b.onclick=()=>{index=pages.indexOf(page);$('search').value='';refresh();$('viewer').scrollIntoView({block:'nearest'})}
@@ -252,5 +252,83 @@ $('summary').onclick=()=>ask(true)
 
 $("fullSummary").onclick=()=>ask(false,true)
 
+
+
+function updateScan(){
+ const missing=pages.filter(p=>!p.text.trim()).length
+ const page=pages[index]
+ $('scan').hidden=!missing&&!$('result').textContent
+ $('batch').hidden=!missing
+ $('missing').textContent=missing?'Páginas sem texto detectável: '+missing+'. ':''
+ $('review').hidden=!page?.ocr
+ $('transcript').textContent=page?.ocr?page.text:''
+}
+async function recognize(targets){
+ if(busy||!targets.length)return
+ if(generating){$('result').textContent='Aguarde a resposta da IA ou interrompa a análise antes do OCR.';$('scan').hidden=false;return}
+ busy=true
+ let engine,stopped=false,done=0,failed=0
+ const question=$('question').value
+ const cancel=()=>{stopped=true;$('cancelScan').disabled=true}
+ $('cancelScan').disabled=false
+ $('cancelScan').onclick=cancel
+ $('scanning').oncancel=e=>{e.preventDefault();cancel()}
+ $('meter').max=targets.length
+ $('meter').value=0
+ $('step').textContent='Preparando o OCR em português…'
+ $('scanning').showModal()
+ try{
+  await import('./ocr/tesseract.min.js')
+  const base=new URL('./ocr/',import.meta.url).href
+  engine=await window.Tesseract.createWorker('por',1,{
+   workerPath:base+'worker.min.js',workerBlobURL:false,
+   corePath:base.slice(0,-1),langPath:base.slice(0,-1),
+   errorHandler:err=>console.warn(err),
+   logger:m=>{if(m.status==='recognizing text')$('meter').value=done+failed+m.progress}
+  })
+  await engine.setParameters({tessedit_pageseg_mode:'3'})
+  for(const [i,p] of targets.entries()){
+   if(stopped)break
+   $('step').textContent=(i+1)+' de '+targets.length+' · '+p.name+' · pág. '+p.n
+   const surface=document.createElement('canvas')
+   try{
+    const page=await p.reader.getPage(p.n)
+    const rotation=(page.rotate+p.turn)%360
+    const {width,height}=page.getViewport({scale:1,rotation})
+    const viewport=page.getViewport({scale:2600/Math.max(width,height),rotation})
+    surface.width=Math.ceil(viewport.width)
+    surface.height=Math.ceil(viewport.height)
+    await page.render({canvasContext:surface.getContext('2d'),viewport,background:'white'}).promise
+    let {data}=await engine.recognize(surface)
+    if(!data.text.trim()){
+     await engine.setParameters({tessedit_pageseg_mode:'6'})
+     try{data=(await engine.recognize(surface)).data}
+     finally{await engine.setParameters({tessedit_pageseg_mode:'3'})}
+    }
+    const text=data.text.trim().replace(/\s+/g,' ')
+    if(!text){failed++;continue}
+    p.text=text
+    p.ocr=true
+    done++
+   }catch{failed++}
+   finally{surface.width=surface.height=0;$('meter').value=i+1}
+  }
+  $('result').textContent=(stopped?'OCR interrompido. ':'')+'Páginas reconhecidas: '+done+'. Sem resultado: '+failed+'. Confira o texto abaixo da imagem. O OCR vale apenas nesta sessão e não altera o PDF baixado.'
+ }catch{
+  $('result').textContent='Não foi possível iniciar o OCR. Confira a conexão e recarregue a página.'
+ }finally{
+  engine?.terminate()
+  if(done){resetAnswer();$('question').value=question}
+  busy=false
+  $('scanning').close()
+  listing()
+  updateScan()
+ }
+}
+$('batch').onclick=()=>recognize(pages.filter(p=>!p.text.trim()))
+$('one').onclick=()=>{
+ const p=pages[index]
+ if(!p.text.trim()||confirm('Substituir o texto desta página pelo resultado do OCR apenas nesta sessão?'))recognize([p])
+}
 
 
