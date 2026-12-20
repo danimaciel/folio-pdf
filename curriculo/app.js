@@ -83,6 +83,8 @@ function show(n){closeProposal()
  $('download').hidden=true
  $('status').textContent=''
  $("discover").hidden=i!==5
+ $("interview").hidden=i<2
+ $("aiBar").hidden=i<2
  const review=i===fields.length
  $('entry').hidden=review
  $('fields').replaceChildren()
@@ -122,7 +124,7 @@ $('back').onclick=()=>{
  if(editing){if(priorOriginal===undefined)originals.delete(i);else originals.set(i,priorOriginal);answers[i]=previous;editing=false;show(fields.length)}
  else show(i-1)
 }
-$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');previous=priorOriginal=null;originals.clear();checkedText.clear();$("suggestion").value="";$("warning").textContent="";editing=allowed=false;show(0)}}
+$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');resetInterview();previous=priorOriginal=null;originals.clear();checkedText.clear();$("suggestion").value="";$("warning").textContent="";editing=allowed=false;show(0)}}
 $('listen').onclick=()=>{
  stop()
  const message=new SpeechSynthesisUtterance($('title').textContent+'. '+$('hint').textContent)
@@ -158,7 +160,7 @@ $('mic').onclick=()=>{
  speak()
 }
 $('cancel').onclick=()=>$('permission').close()
-$('accept').onclick=()=>{$('permission').close();allowed=true;if($("quiz").open)startQuizVoice();else speak()}
+$('accept').onclick=()=>{$('permission').close();allowed=true;if($("talk").open)dictateAnswer();else if($("quiz").open)startQuizVoice();else speak()}
 window.addEventListener('pagehide',stop)
 $('next').onclick=async()=>{
  if(rec){rec.stop();$('status').textContent='Confira a transcrição e toque novamente para continuar.';return}
@@ -230,6 +232,7 @@ async function build(values){
  })
  return doc.save()
 }
+
 
 
 
