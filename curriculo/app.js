@@ -5,7 +5,7 @@ const fields=[
  ['Objetivo','Que trabalho você procura?','Por exemplo, atendente de loja ou auxiliar de cozinha.',250],
  ['Experiência','Onde você já trabalhou?','Bicos e trabalhos informais também contam. Diga uma tarefa por vez, como “fazia faxina” ou “ajudava na obra”. Toque em Sugerir texto profissional e confira. Se for seu primeiro emprego, pode pular.',4000],
  ['Formação','Até onde você estudou?','Informe o curso, a escola e se já terminou ou ainda está estudando.',1000],
- ['Habilidades','O que você sabe fazer?','Pense no que faz no dia a dia, como organizar estoque, cuidar de crianças ou atender clientes.',1200],
+ ['Habilidades','O que você sabe fazer?','Responda por conta própria ou descubra suas habilidades com perguntas sobre a sua rotina.',1200],
  ['Cursos e projetos','Quer incluir cursos ou projetos?','Vale mencionar cursos livres, trabalho voluntário ou projetos da escola.',1500]
 ]
 const answers=fields.map(()=>'')
@@ -72,6 +72,7 @@ function show(n){closeProposal()
  if(url){URL.revokeObjectURL(url);url=null}
  $('download').hidden=true
  $('status').textContent=''
+ $("discover").hidden=i!==5
  const review=i===fields.length
  $('entry').hidden=review
  $('fields').replaceChildren()
@@ -147,7 +148,7 @@ $('mic').onclick=()=>{
  speak()
 }
 $('cancel').onclick=()=>$('permission').close()
-$('accept').onclick=()=>{$('permission').close();allowed=true;speak()}
+$('accept').onclick=()=>{$('permission').close();allowed=true;if($("quiz").open)startQuizVoice();else speak()}
 window.addEventListener('pagehide',stop)
 $('next').onclick=async()=>{
  if(rec){rec.stop();$('status').textContent='Confira a transcrição e toque novamente para continuar.';return}
@@ -218,6 +219,7 @@ async function build(values){
  })
  return doc.save()
 }
+
 
 
 
