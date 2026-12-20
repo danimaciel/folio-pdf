@@ -1,121 +1,176 @@
 'use strict'
 window.designer=(()=>{
- const models=['Essencial','Clássico','Moderno','Criativo','Primeira oportunidade','Profissional autônomo']
+ const models=['Essencial','Clássico','Moderno','Criativo','Primeira oportunidade','Profissional autônomo','Executivo','Acadêmico']
  const colors={Preto:'#171717',Azul:'#183c69',Verde:'#116259',Roxo:'#573b99',Vinho:'#87294a',Marrom:'#804424'}
- const defaults=[0,1,2,4,3,5]
+ const defaults=[0,1,2,4,3,5,1,2]
  const ui=id=>document.getElementById(id)
  const notice=s=>ui('noticePDF').textContent=s
  let model=-1,color=0,size=11.5,photo=null,version=0,view=0,reader,pageNo=1,file,recognizer,active=false,photoVersion=0
  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  function suggested(){
+  if(/mestrado|doutorado/i.test(answers[4]))return 7
+  if(/gerente|diretor|executiv|sênior/i.test(answers[2]))return 6
   if(!answers[3].trim())return 4
   return /\b(autonom[oa]|bicos?|freelancer|conta propria|diarista|trabalhos pontuais)\b/.test(normalize(answers[3]))?5:0
  }
  async function build(m,c,pt,picture,values){
   const {PDFDocument,StandardFonts:F,rgb}=PDFLib
   const doc=await PDFDocument.create()
-  const font=await doc.embedFont(m===1?F.TimesRoman:F.Helvetica)
-  const bold=await doc.embedFont(m===1?F.TimesRomanBold:F.HelveticaBold)
+  const [sans,strong,roman,serif,italic]=await Promise.all([F.Helvetica,F.HelveticaBold,F.TimesRoman,F.TimesRomanBold,F.TimesRomanItalic].map(f=>doc.embedFont(f)))
   const img=picture?await doc.embedJpg(picture):null
-  const channels=Object.values(colors)[c].slice(1).match(/../g).map(h=>parseInt(h,16)/255)
-  const accent=rgb(...channels),pale=rgb(...channels.map(x=>.92+x*.08))
-  const ink=c?rgb(.1,.13,.19):rgb(0,0,0),white=rgb(1,1,1)
-  let page,y
-  const rect=(x,top,width,height,col)=>page.drawRectangle({x,y:842-top-height,width,height,color:col})
-  const draw=(t,x,top,f,n,col)=>page.drawText(t,{x,y:842-top-n,font:f,size:n,color:col})
-  const left=m===3?88:47,right=548
-  function wrap(text,f,n,width){
-   const lines=[]
-   for(const paragraph of text.split(/\n/)){
-    if(!paragraph.trim()){lines.push('');continue}
-    let line=''
-    for(const w of paragraph.trim().split(/\s+/)){
-     const test=line?line+' '+w:w
-     if(f.widthOfTextAtSize(test,n)<=width){line=test;continue}
-     if(line)lines.push(line)
-     line=''
-     for(const ch of w){
-      if(f.widthOfTextAtSize(line+ch,n)>width){lines.push(line);line=''}
-      line+=ch
+  const ch=Object.values(colors)[c].slice(1).match(/../g).map(h=>parseInt(h,16)/255)
+  const accent=rgb(...ch),pale=rgb(...ch.map(x=>.91+x*.09)),white=rgb(1,1,1)
+  const ink=c?rgb(.09,.14,.21):rgb(.06,.06,.06),soft=c?rgb(.32,.38,.45):ink
+  const gold=c?rgb(.79,.62,.34):rgb(.57,.57,.57)
+  let page
+  function rect(x,t,w,h,col){page.drawRectangle({x,y:842-t-h,width:w,height:h,color:col})}
+  function dot(x,t,size,col){page.drawCircle({x,y:842-t,size,color:col})}
+  function draw(s,x,t,f,n,col){page.drawText(s,{x,y:842-t-n,font:f,size:n,color:col})}
+  const width=(s,f,n)=>f.widthOfTextAtSize(s,n)
+  function wrap(s,f,n,w){
+   const result=[]
+   for(const part of s.split(/\n+/)){
+    let l=''
+    for(const word of part.trim().split(/\s+/)){
+     const next=l?l+' '+word:word
+     if(width(next,f,n)<w-2){l=next;continue}
+     if(l)result.push(l)
+     l=''
+     for(const letter of word){
+      if(width(l+letter,f,n)>w-2){result.push(l);l=''}
+      l+=letter
      }
     }
-    if(line)lines.push(line)
+    if(l)result.push(l)
    }
-   return lines
+   return result
   }
-  function fresh(){
-   page=doc.addPage([595,842]);y=48
-   if(m===3){rect(0,0,56,842,pale);rect(0,0,9,842,accent)}
-   if(m===4)rect(0,0,595,8,accent)
-   if(m===5)rect(47,32,501,4,accent)
-   if(doc.getPageCount()>1){
-    draw(wrap(values[0],bold,10,420)[0],left,22,bold,10,accent)
-    draw(String(doc.getPageCount()),530,22,font,10,ink)
-    y=59
+  for(const [k,v] of values.entries()){
+   try{sans.encodeText(v.replace(/\s/g,' '))}catch{throw Error('Confira os caracteres em '+fields[k][0]+'. Remova emojis e símbolos incompatíveis.')}
+  }
+  const labels=['','Contato','Objetivo','Experiência profissional','Formação acadêmica','Habilidades','Cursos e projetos']
+  const margin=45, side=[2,3].includes(m)
+  const left=m===2?225:margin,right=m===3?370:550
+  const initials=values[0].split(/\s+/).filter((v,j,a)=>!j||j===a.length-1).map(x=>x[0]).join('').toUpperCase()
+  const topColor=m===6?white:ink
+  let y=m===6?38:47
+  const titleFont=[1,6,7].includes(m)?serif:strong
+  const titleSize=[32,37,33,36,32,31,37,36][m]
+  const hLeft=m===5&&!img?130:margin
+  const hRight=img?449:550
+  const head=[]
+  function addHeader(s,f,n,col,gap){
+   if(!s)return
+   for(const line of wrap(s,f,n,hRight-hLeft)){
+    head.push([line,m===1?hLeft+(hRight-hLeft-width(line,f,n))/2:hLeft,y,f,n,col]);y+=n*1.2
+   }
+   y+=gap
+  }
+  addHeader(values[0].replace(/\s+/g," "),titleFont,titleSize,topColor,8)
+  const longGoal=values[2].length>100||values[2].split(/\n/).length>3
+  if(!longGoal)addHeader(values[2],m===1?italic:strong,15,m===6?white:accent,11)
+  if(!side)addHeader(values[1].replace(/\s*\n\s*/g," | "),sans,11.5,m===6?white:soft,2)
+  y=Math.max(y,img||m===5?132:0)+23
+  page=doc.addPage([595,842])
+  if(m===0){rect(45,29,62,4,ink);rect(45,y-3,505,2,accent)}
+  if(m===1){rect(45,29,505,1,accent);rect(45,y,505,1,accent);rect(45,y+4,505,.4,accent)}
+  if(m===2){rect(0,0,595,y,pale);rect(0,0,14,y,accent);rect(0,y,195,842-y,accent)}
+  if(m===3){rect(0,0,595,y,white);rect(393,y,202,842-y,pale);rect(393,y,202,6,accent);rect(45,y,325,1,ink)}
+  if(m===4){rect(0,0,595,y,pale);rect(0,0,595,8,accent)}
+  if(m===5){
+   rect(0,0,595,12,accent);rect(45,y,505,1,accent)
+   if(!img){dot(77,83,34,accent);draw(initials,77-width(initials,strong,22)/2,70,strong,22,white)}
+  }
+  if(m===6){rect(0,0,595,y,accent);rect(0,y,595,4,gold);rect(45,23,50,2,gold)}
+  if(m===7){rect(45,24,505,3,accent);rect(45,y-6,505,.6,accent)}
+  for(const args of head)draw(...args)
+  if(img)page.drawImage(img,{x:468,y:842-39-82,width:82,height:82})
+  const first=page
+  const orders=[[3,4,5,6],[3,4,6,5],[3,4],[3,4],[4,5,6,3],[5,3,6,4],[3,4,5,6],[4,3,6,5]]
+  let main=orders[m].filter(k=>values[k])
+  if(longGoal)main.unshift(2)
+  let rail=side?[1,5,6].filter(k=>values[k]):[]
+  if(side&&!main.length&&rail.length>1)main.push(rail.splice(1,1)[0])
+  function flow(keys,sidebar){
+   const x=sidebar?(m===2?24:413):left
+   const w=sidebar?(m===2?148:158):right-x
+   const light=sidebar&&m===2
+   const textCol=light?white:ink,titleCol=light?white:accent
+   const body=(!sidebar&&[1,7].includes(m))?roman:sans
+   const short=keys.reduce((n,k)=>n+values[k].length,0)<430
+   const fontSize=pt+(sidebar?0:body===roman?2:1)+(short&&side?1.4:0)
+   const lead=fontSize*(side&&short?1.65:1.45)
+   const labelColumn=m===5?145:m===7?131:0
+   const indent=sidebar?0:m===4?28:labelColumn
+   const start=x+indent
+   const parts=keys.map((k,j)=>{
+    const rows=[]
+    for(const [n,line] of values[k].split(/\n+/).entries()){
+     const bullet=!sidebar&&[3,4].includes(k)&&[0,2,3,4,6].includes(m)&&!/^\s*•/.test(line)
+     const offset=bullet?14:0
+     const f=k===4&&m===7?serif:body
+     for(const [z,s] of wrap(line,f,fontSize,w-indent-offset).entries()){
+      rows.push({s,f,offset,mark:bullet&&!z,space:n&&!z?pt*(side&&short?1.35:.7):0})
+     }
+    }
+    const h=labelColumn?0:31
+    return {k,j,rows,h,total:h+rows.reduce((a,r)=>a+r.space+lead,0)}
+   })
+   const room=789-y-parts.reduce((a,r)=>a+r.total,0)
+   const gap=Math.min(side?76:labelColumn?65:54,Math.max(pt<=10?15:21,room/(parts.length+.55)))
+   let t=y+gap
+   function more(){
+    page=doc.addPage([595,842])
+    if(side&&sidebar)rect(m===2?0:393,0,m===2?195:202,842,m===2?accent:pale)
+    draw(wrap(values[0],strong,10,w-35)[0],x,22,strong,10,titleCol)
+    draw(String(doc.getPageCount()),x+w-21,22,sans,10,titleCol)
+    t=56
+   }
+   for(const {k,j,rows,h} of parts){
+    if(t+h+lead*Math.min(2,rows.length)>797)more()
+    let label=labels[k]
+    if(labelColumn)label=fields[k][0]
+    if(m===7&&k===4)label='Formação'
+    if(side&&sidebar){
+     draw(label.toUpperCase(),x,t,strong,10,titleCol);rect(x,t+18,w,.65,titleCol)
+    }else if(m===1){
+     const len=width(label,serif,17)
+     draw(label,x+(w-len)/2,t-3,serif,17,titleCol)
+     rect(x,t+8,(w-len)/2-13,.5,titleCol);rect(x+(w+len)/2+13,t+8,(w-len)/2-13,.5,titleCol)
+    }else if(m===4){
+     dot(x+6,t+9,6,accent);dot(x+6,t+9,2.5,white)
+     draw(label,start,t-1,strong,15,titleCol)
+    }else if(m===3){
+     draw(String(j+1).padStart(2,'0'),x,t-5,italic,22,accent);draw(label,x+36,t,strong,14,ink)
+    }else if(labelColumn){
+     if(m===7){draw(label,x,t,italic,15,accent);rect(start-14,t+2,1,15,accent)}
+     else{draw(label.toUpperCase(),x,t+1,strong,10,accent);rect(x,t-12,w,.55,accent)}
+    }else{
+     const s=label.toUpperCase(),n=m===2?12:11
+     draw(s,x,t,strong,n,titleCol)
+     const len=width(s,strong,n)+12
+     rect(x+len,t+6,w-len,m===6?1.5:.75,m===6?gold:accent)
+    }
+    t+=h
+    for(const row of rows){
+     t+=row.space
+     if(t+lead>800)more()
+     if(row.mark)dot(start+3,t+fontSize*.62,2.1,accent)
+     draw(row.s,start+row.offset,t,row.f,fontSize,textCol)
+     t+=lead
+    }
+    t+=gap
    }
   }
-  fresh()
-  const end=right-(img?92:0),width=end-left
-  const nameSize=[25,29,28,30,26,27][m],contactSize=pt*.94
-  const names=wrap(values[0],bold,nameSize,width),contacts=wrap(values[1],font,contactSize,width)
-  const height=Math.max(img?78:0,names.length*nameSize*1.2+9+contacts.length*contactSize*1.36)
-  if(m===2){y=36;rect(0,0,595,height+72,accent)}
-  if(m===1)rect(left,30,right-left,1,accent)
-  if(m===3)rect(left,31,44,5,accent)
-  if(m===4)rect(32,32,531,height+34,pale)
-  if(img)page.drawImage(img,{x:472,y:842-y-76,width:76,height:76})
-  const start=y
-  function heading(lines,f,n,col,spacing){
-   for(const s of lines){
-    const x=m===1?left+(width-f.widthOfTextAtSize(s,n))/2:left
-    draw(s,x,y,f,n,col);y+=n*spacing
-   }
-  }
-  heading(names,bold,nameSize,m===2?white:accent,1.2);y+=9
-  heading(contacts,font,contactSize,m===2?white:ink,1.36)
-  y=start+height+14
-  if([0,1,5].includes(m))rect(left,y,right-left,m===1?1.3:.7,accent)
-  if(m===2)y+=28
-  if(m===4)y+=13
-  const order=[[2,3,4,5,6],[2,3,4,6,5],[2,5,3,4,6],[2,3,5,6,4],[2,4,5,6,3],[2,5,3,6,4]][m]
-  let count=0
-  for(const j of order){
-   if(!values[j])continue
-   const label=fields[j][0]
-   const x=m===5?187:left
-   let lines
-   try{lines=wrap(values[j],font,pt,right-x-3)}catch{throw Error('Confira os caracteres no campo '+label+'. A fonte não aceita alguns símbolos ou emojis.')}
-   const lead=pt*1.42
-   y+=pt*1.65
-   if(y+32+lead*Math.min(2,lines.length)>797)fresh()
-   count++
-   if(m===5){
-    draw(label.toUpperCase(),left,y+1,bold,10,accent)
-    rect(173,y+2,2,12,accent)
-   }else{
-    if(m===3)draw(String(count).padStart(2,'0'),20,y,bold,12,accent)
-    if(m===2)rect(left,y+2,4,13,accent)
-    if(m===4)rect(left,y+1,10,10,accent)
-    const n=m===1?14:11
-    const title=m===1?label:label.toUpperCase()
-    const tx=m===1?left+(right-left-bold.widthOfTextAtSize(title,n))/2:left+(m===2||m===4?17:0)
-    draw(title,tx,y,bold,n,accent)
-    if(m===0)rect(left,y+17,right-left,.4,accent)
-    y+=n+12
-   }
-   for(const line of lines){
-    if(!line){y+=lead*.55;continue}
-    if(y+lead>800)fresh()
-    draw(line,x,y,font,pt,ink);y+=lead
-   }
-  }
+  flow(main,false)
+  if(side){page=first;flow(rail,true)}
   doc.setTitle('Currículo de '+values[0])
   return {bytes:await doc.save(),pages:doc.getPageCount()}
  }
  function choose(n){
   model=n;color=defaults[n];refresh()
  }
- const glyphs=['M9 10h24v4H9zM9 20h35v1H9z','M12 8h28v1H12zM16 12h20v4H16zM12 19h28v1H12z','M0 0h52v21H0z','M0 0h7v66H0zM12 10h25v5H12z','M0 0h52v4H0zM8 9h36v10H8z','M6 6h40v2H6zM6 12h25v4H6zM6 24h8v30H6z']
+ const glyphs=['M9 10h24v4H9zM9 20h35v1H9z','M12 8h28v1H12zM16 12h20v4H16zM12 19h28v1H12z','M0 20h16v46H0zM6 8h31v5H6z','M37 21h15v45H37zM12 10h25v5H12z','M0 0h52v4H0zM8 9h36v10H8z','M6 6h40v2H6zM6 12h25v4H6zM6 24h8v30H6z','M0 0h52v21H0z','M6 6h40v2H6zM6 12h30v4H6zM6 25h4v29H6z']
  models.forEach((name,j)=>{
   const b=document.createElement('button')
   b.innerHTML='<svg aria-hidden="true" viewBox="0 0 52 66"><path fill="white" d="M0 0h52v66H0z"/><path fill="'+Object.values(colors)[defaults[j]]+'" d="'+glyphs[j]+'"/><path stroke="#85879b" stroke-width="2" d="M'+(j===5?18:12)+' 26H43M'+(j===5?18:12)+' 31H39M'+(j===5?18:12)+' 42H43M'+(j===5?18:12)+' 47H40M'+(j===5?18:12)+' 52H36"/></svg>'
@@ -251,7 +306,7 @@ window.designer=(()=>{
   let changed=false
   const index=models.findIndex(m=>cmd.includes(normalize(m)))
   if(index>=0||/simples|economico|autonomo|primeiro emprego|outro modelo|outra opcao|proximo modelo|mais bonito/.test(cmd)){
-   model=index>=0?index:/autonomo/.test(cmd)?5:/primeiro emprego/.test(cmd)?4:/simples|economico/.test(cmd)?0:/mais bonito/.test(cmd)?2:(model+1)%6
+   model=index>=0?index:/autonomo/.test(cmd)?5:/primeiro emprego/.test(cmd)?4:/simples|economico/.test(cmd)?0:/mais bonito/.test(cmd)?2:(model+1)%models.length
    color=defaults[model];changed=true
   }
   const col=Object.keys(colors).findIndex(k=>cmd.includes(normalize(k)))
@@ -293,12 +348,14 @@ window.designer=(()=>{
    silence();active=visible;ui('layout').hidden=!visible
    if(!visible){dispose();photoVersion++;lock(false);return}
    const recModel=suggested()
-   ui('advice').textContent='Sugestão: '+models[recModel]+(recModel===4?' destaca formação e habilidades.':recModel===5?' destaca serviços e habilidades.':' oferece leitura simples em uma coluna.')
+   ui('advice').textContent='Sugestão: '+models[recModel]+(recModel===7?' destaca sua formação acadêmica.':recModel===6?' destaca sua experiência profissional.':recModel===4?' destaca formação e habilidades.':recModel===5?' destaca serviços e habilidades.':' oferece leitura simples em uma coluna.')
    if(model<0)choose(recModel);else refresh()
   },
   clear(){photo=null;model=-1;size=11.5;photoVersion++},
   download,listen
  }
 })()
+
+
 
 
