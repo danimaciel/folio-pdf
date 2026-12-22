@@ -727,3 +727,19 @@ function linkCitations(){
  }
  el.append(text.slice(offset))
 }
+
+// A guide page can open the site on one task: /#comparar, /#texto or /#juntar.
+function openTask(){
+ const task={
+  comparar:['pair','Comparar dois PDFs','Escolha a versão antiga e a nova.'],
+  texto:['editHome','Tirar texto de PDF escaneado','Escolha o PDF. Depois, toque em Reconhecer páginas sem texto.'],
+  juntar:['editHome','Juntar PDFs','Escolha os arquivos. Depois você muda a ordem e baixa tudo junto.']
+ }[location.hash.slice(1)]
+ for(const el of $('tasks').children)el.hidden=!!task&&el.id!==task[0]
+ $('demo').hidden=!!task;$('demoCompare').hidden=!!task&&task[0]!=='pair'
+ $('welcomeTitle').textContent=task?task[1]:'O que você quer fazer?'
+ $('welcomeText').textContent=task?task[2]:'Escolha uma tarefa. Sem cadastro, direto no navegador.'
+ $('allTasks').hidden=!task
+}
+window.addEventListener('hashchange',openTask)
+openTask()

@@ -26,3 +26,9 @@ del{background:#ffe3e7;color:#7c2234}ins{background:#d6f7e6;color:#095838}
 #answer{max-height:44vh;overflow:auto}
 #assistant [hidden],#compare [hidden]{display:none}
 @media(max-width:620px){#tasks{grid-template-columns:1fr}#tasks>*{padding:16px;gap:5px}#tasks i{display:none}#welcome{padding-top:0}#modes button{font-size:14px;padding:8px}#assistant{padding:13px}}
+#tasks>[hidden],#welcome [hidden]{display:none}
+#tasks:has(>[hidden]){grid-template-columns:1fr}
+#allTasks{display:block;margin-top:16px;color:#5944cf;font-weight:600}
+#guides{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin:26px 0;padding-top:18px;border-top:1px solid #e0e1ed}
+#guides b{width:100%;font-size:15px;margin:0}
+#guides a{color:#4b38b0;font-size:15px;padding:4px 0}
