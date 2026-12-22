@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apoiar o Fólio</title>
+<meta name="description" content="O Fólio é gratuito. Quem puder ajuda a pagar os custos com um PIX de qualquer valor.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icone.svg" type="image/svg+xml"><link rel="icon" href="../icone-96.png" sizes="96x96" type="image/png"><link rel="apple-touch-icon" href="../icone-180.png">
+<link rel="stylesheet" href="../paginas.css?v=1"><style>
+#key{display:block;font-size:19px;font-weight:700;color:#232341;background:white;border:1px solid #dcd8fa;border-radius:12px;padding:14px;text-align:center;overflow-wrap:anywhere;user-select:all}
+button.go{width:100%;border:0;font-family:inherit;cursor:pointer;margin:12px 0}button.go:focus-visible{outline:3px solid #927cf5;outline-offset:2px}
+#copied{min-height:28px;font-weight:600;color:#136351}
+.free{background:#eef8f3;border:1px solid #c5e6d8;border-radius:12px;padding:14px 18px;color:#1d4a3b}
+</style></head>
+<body><header><a href="../"><i>F</i>Fólio</a></header>
+<main><h1>Apoiar o Fólio</h1>
+<p class="free"><b>O Fólio é gratuito e ninguém precisa pagar para usar.</b> Se você está procurando emprego ou com o dinheiro curto, use à vontade e guarde o seu.</p>
+<p>Se você pode ajudar, um PIX de qualquer valor contribui para pagar as ferramentas usadas para manter e melhorar o site.</p>
+<h2>Chave PIX</h2>
+<span id="key">afa036c6-df3c-40dc-b486-8ec1b5c1f2be</span>
+<button class="go" id="copy">Copiar chave PIX</button>
+<p id="copied" role="status"></p>
+<ol><li>Copie a chave.</li><li>Abra o aplicativo do seu banco e escolha pagar com PIX.</li><li>Cole a chave, escolha o valor e <b>confira o nome de quem vai receber: Daniela Maciel</b>.</li></ol>
+<h2>Cuidado com golpes</h2>
+<p>O Fólio nunca pede pagamento para fazer ou baixar o currículo, não liga cobrando e não pede sua senha. O apoio não dá vantagem nem libera nada: é só uma ajuda.</p>
+</main>
+<footer><a href="../">Voltar ao Fólio</a></footer>
+<script>
+const key='afa036c6-df3c-40dc-b486-8ec1b5c1f2be'
+const box=document.getElementById('key'),done=document.getElementById('copied')
+document.getElementById('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(key);done.textContent='Chave copiada. Agora abra o aplicativo do seu banco.'}
+ catch{getSelection().selectAllChildren(box);done.textContent='Não consegui copiar. Toque e segure na chave acima para copiar.'}
+}
+</script></body></html>
