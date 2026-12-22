@@ -20,8 +20,79 @@ const fala=(()=>{
   return out.join(' ').replace(/^[\s,.;]+/,'')
  }
 
+ // ---- Misheard phrases: "tem dente de telemarketing" sounds like "atendente de telemarketing".
+ // Only a near match with a known phrase, split into words differently, is repaired.
+ const common='Atendimento ao público|Atendimento a clientes|Atendimento telefônico|Atendente de telemarketing|Operador de telemarketing|Operadora de telemarketing|Atendente de loja|Atendente de farmácia|Operador de caixa|Operadora de caixa|Auxiliar de limpeza|Auxiliar de cozinha|Auxiliar administrativo|Auxiliar administrativa|Auxiliar de serviços gerais|Assistente administrativo|Assistente administrativa|Recepcionista|Repositor de mercadorias|Reposição de mercadorias|Empregada doméstica|Cuidadora de idosos|Cuidador de idosos'.split('|')
+ const glue=s=>norm(s).replace(/[^a-z0-9]/g,'')
+ const commonKeys=new Set(common.map(glue))
+ const edge=/^(e|eu|a|o|as|os|de|da|do|em|na|no|sei|sou|era|fui|foi|ja|tambem|que|com|como|para|um|uma|cuidar|cuidava|cuido|cuidei)$/
+ let phrases
+ function distance(a,b,max){
+  if(Math.abs(a.length-b.length)>max)return max+1
+  let row=Array.from({length:b.length+1},(_,n)=>n)
+  for(let i=1;i<=a.length;i++){
+   const next=[i]
+   for(let j=1;j<=b.length;j++)next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]===b[j-1]?0:1))
+   if(Math.min(...next)>max)return max+1
+   row=next
+  }
+  return row[b.length]
+ }
+ function repair(text){
+  phrases??=[...new Set([...common,...(typeof vocabulary==='undefined'?[]:vocabulary.roles.values())])].map(x=>({text:x.toLowerCase(),key:glue(x),size:words(x).length})).filter(x=>x.key.length>=11)
+  const exact=new Set(phrases.map(x=>x.key)),list=words(text),fixes=[],out=[]
+  for(let n=0;n<list.length;){
+   let best=null
+   for(let k=Math.min(6,list.length-n);k>=1;k--){
+    const part=list.slice(n,n+k).join(' ').replace(/[.,;]$/,''),key=glue(part)
+    if(key.length<9||/[,;.]/.test(part))continue
+    const right=phrases.find(x=>x.key===key)
+    // The right letters in too many pieces: "opera dor de caixa".
+    if(right){best=right.size<k?{k,d:0,text:right.text,fix:part}:{k,text:list.slice(n,n+k).join(' ')};break}
+    // Leave alone what starts or ends in a loose word, or already holds a right phrase.
+    const w=part.split(' ')
+    if(edge.test(norm(w[0]))||edge.test(norm(w[k-1]))||w.some((_,i)=>w.some((_,j)=>j>=i&&exact.has(glue(w.slice(i,j+1).join(' '))))))continue
+    for(const x of phrases){
+     // The same number of words means a different phrase, not a misheard one.
+     if(x.size===k)continue
+     const max=Math.floor(x.key.length*.2),d=distance(key,x.key,max)
+     if(d&&d<=max&&(!best||best.fix&&d<best.d))best={k,d,text:x.text,fix:part}
+    }
+   }
+   if(best){
+    if(best.fix){fixes.push([best.fix,best.text]);if(/^eu$/i.test(out[out.length-1]||''))out.pop();if(out.length>1&&/^e$/i.test(out[out.length-1])){out.pop();out[out.length-1]+=','}}
+    out.push(best.text);n+=best.k
+   }else out.push(list[n++])
+  }
+  return {text:out.join(' '),fixes}
+ }
+ const heard=fixes=>fixes.map(([from,to])=>'Ouvi “'+from+'” e entendi “'+to+'”.').join(' ')
+
+ // ---- Employers people name in a row, without "na" or commas.
+ const brands='Casas Bahia|Riachuelo|Magazine Luiza|Magalu|Renner|C&A|Marisa|Pernambucanas|Havan|Lojas Americanas|Americanas|Carrefour|Assaí|Atacadão|Extra|Pão de Açúcar|Sam\'s Club|McDonald\'s|Burger King|Habib\'s|Bob\'s|Subway|Correios|iFood|Uber|Atento|Teleperformance|Contax|Drogasil|Droga Raia|Drogaria São Paulo|Pague Menos|Leroy Merlin|Ponto Frio|Samsung|Embrapa|Natura|Avon|Ambev|Sadia|Seara|JBS|Bradesco|Itaú|Santander|Banco do Brasil|Caixa Econômica Federal'.split('|').map(x=>({text:x,key:glue(x)})).sort((a,b)=>b.key.length-a.key.length)
+ // Names of workplaces in a short answer. The rest of the answer is kept as a name too.
+ function employers(text){
+  const out=[],s=clean(text).replace(/[.]$/,'').replace(/^(?:(?:eu|já|ja|também|foi|foram|trabalhei|trabalhava|trabalho)\s+)+/i,'')
+  for(const piece of s.split(/\s*[,;\n]\s*|\s+(?:e|também|depois)\s+(?=(?:na|no|nas|nos|em|[A-ZÀ-Ú]))|\s+(?=(?:na|no|nas|nos)\s+[A-ZÀ-Ú])/)){
+   const list=words(piece);let loose=[]
+   const flush=()=>{const t=loose.join(' ').replace(/^(?:(?:e|na|no|nas|nos|em|também|numa?|uma?|lá)\s+)+/i,'').replace(/\s+(?:e|na|no|nas|nos|em|também|de)$/i,'').trim();if(t&&!/^(e|na|no|nas|nos|em|também|de|lá)$/i.test(t))out.push(cap(t));loose=[]}
+   for(let n=0;n<list.length;){
+    let hit=null
+    for(let k=Math.min(4,list.length-n);k&&!hit;k--){
+     const key=glue(list.slice(n,n+k).join(' '))
+     const b=brands.find(b=>b.key===key||b.key.length>=8&&words(b.text).length===k&&distance(key,b.key,1)<=1)
+     if(b&&(b.key.length>5||/^[A-Z]/.test(list[n])))hit=[b.text,k]
+    }
+    if(hit){flush();out.push(hit[0]);n+=hit[1]}else loose.push(list[n++])
+   }
+   flush()
+  }
+  return [...new Set(out)]
+ }
+ const branded=text=>employers(text).filter(x=>brands.some(b=>b.text===x)).length
+
  // ---- Tasks and skills
- const nouns={digitar:'Digitação',preparar:'Preparo',organizar:'Organização',arrumar:'Organização',vender:'Venda',limpar:'Limpeza',varrer:'Limpeza',lavar:'Lavagem',cuidar:'Cuidado',entregar:'Entrega',dirigir:'Condução',carregar:'Carregamento',descarregar:'Descarga',montar:'Montagem',consertar:'Conserto',pintar:'Pintura',costurar:'Costura',plantar:'Plantio',colher:'Colheita',capinar:'Capina',ensinar:'Ensino',cobrar:'Cobrança',receber:'Recebimento',pagar:'Pagamento',conferir:'Conferência',separar:'Separação',embalar:'Embalagem',agendar:'Agendamento',marcar:'Agendamento',controlar:'Controle',anotar:'Registro',registrar:'Registro',preencher:'Preenchimento',operar:'Operação',comprar:'Compra',editar:'Edição',criar:'Criação',cadastrar:'Cadastro',instalar:'Instalação',divulgar:'Divulgação',negociar:'Negociação',emitir:'Emissão',abastecer:'Abastecimento',supervisionar:'Supervisão',treinar:'Treinamento',coordenar:'Coordenação',assentar:'Assentamento',atender:'Atendimento',cozinhar:'Preparo de refeições',passar:'Passadoria',repor:'Reposição',fazer:'',realizar:'',ajudar:'Apoio',auxiliar:'Apoio',mexer:'',servir:'',buscar:'',levar:'',responder:'',trabalhar:'',tirar:''}
+ const nouns={digitar:'Digitação',preparar:'Preparo',organizar:'Organização',arrumar:'Organização',vender:'Venda',limpar:'Limpeza',varrer:'Limpeza',lavar:'Lavagem',cuidar:'Cuidado',entregar:'Entrega',dirigir:'Condução',carregar:'Carregamento',descarregar:'Descarga',montar:'Montagem',consertar:'Conserto',pintar:'Pintura',costurar:'Costura',plantar:'Plantio',colher:'Colheita',capinar:'Capina',ensinar:'Ensino',cobrar:'Cobrança',receber:'Recebimento',pagar:'Pagamento',conferir:'Conferência',separar:'Separação',embalar:'Embalagem',agendar:'Agendamento',marcar:'Agendamento',controlar:'Controle',anotar:'Registro',registrar:'Registro',preencher:'Preenchimento',operar:'Operação',comprar:'Compra',editar:'Edição',criar:'Criação',cadastrar:'Cadastro',instalar:'Instalação',divulgar:'Divulgação',negociar:'Negociação',emitir:'Emissão',abastecer:'Abastecimento',supervisionar:'Supervisão',treinar:'Treinamento',coordenar:'Coordenação',assentar:'Assentamento',atender:'Atendimento',cozinhar:'Preparo de refeições',passar:'Passadoria',repor:'Reposição',fazer:'',realizar:'',ajudar:'Apoio',auxiliar:'Apoio',mexer:'',servir:'',buscar:'',levar:'',responder:'',trabalhar:'',tirar:'',fechar:'Fechamento'}
  const forms=new Map()
  for(const inf of Object.keys(nouns)){
   const root=inf.slice(0,-2),add=f=>forms.set(f,inf)
@@ -60,7 +131,7 @@ const fala=(()=>{
    result.push(list.slice(start).join(' '))
   }
   // "tirar sangue a casa": a verb was not heard. Keep the loose piece apart.
-  return result.flatMap(s=>{
+  return result.map(s=>s.replace(/(?:\s+(?:e|eu|também|que))+$/i,'')).flatMap(s=>{
    const m=s.match(/^((?:\S+\s+){1,2}?\S+)\s+((?:a|o|as|os)\s+(?!noite|tarde|domic)\S+)$/i)
    return m&&infinitive(norm(words(s)[0]))&&!/\s(?:e|a|o|as|os|de|da|do|com|em|na|no|para)$/i.test(m[1])?[m[1],m[2]]:[s]
   }).map(s=>s.replace(/\s+e$/i,'').trim()).filter(Boolean)
@@ -112,6 +183,7 @@ const fala=(()=>{
    const text=rest.slice(rest.length-words(bare).length).join(' ')
    return action.test(bare.split(' ')[0])?cap(text):verb==='fazer'?'Produção de '+text:null
   }
+  if(verb==='fechar')return /^caixas?$/.test(bare)?'Fechamento de caixa':'Fechamento'+(obj?objectOf(rest):'')
   if(verb==='tirar')return /^sangue$/.test(bare)?'Coleta de sangue':null
   if(verb==='mexer')return /^(no|na|com|em) (o )?(computador|excel|word|internet|planilhas?)/.test(obj)?'Uso de '+rest.slice(1).join(' ').replace(/^o /,''):/^(no|com|com o) caixa$/.test(obj)?'Operação de caixa':null
   if(verb==='passar')return /^roupas?$/.test(bare)?'Passadoria de roupas':null
@@ -125,7 +197,8 @@ const fala=(()=>{
  }
  // List every task. Unknown clauses stay as spoken, flagged for review.
  function tasks(text){
-  const lines=[],unknown=[]
+  const lines=[],unknown=[],mended=repair(text)
+  text=mended.text
   let support=false
   for(const c of clauses(text)){
    const start=norm(c).replace(lead,'')
@@ -133,10 +206,10 @@ const fala=(()=>{
    // "ajudava a lavar e passar": the second verb is still help, not solo work.
    if(support&&/^[a-z]+[aei]r\b/.test(start)){line=task(c,true);line=line?'Apoio em '+line.charAt(0).toLowerCase()+line.slice(1):'Ajudava a '+start}
    else{support=/^(ajud|auxili)[a-z]+ a [a-z]+[aei]r\b/.test(start);line=task(c)}
-   if(!line){line=cap(c.replace(/^(?:e|eu|aí|então)\s+/i,'').replace(/[.]$/,''));unknown.push(line)}
+   if(!line){line=cap(c.replace(/^(?:e|eu|aí|então)\s+/i,'').replace(/[.]$/,''));if(!commonKeys.has(glue(line)))unknown.push(line)}
    if(!lines.some(x=>norm(x)===norm(line)))lines.push(line)
   }
-  return {lines,unknown}
+  return {lines,unknown,fixes:mended.fixes}
  }
 
  // ---- Dates
@@ -217,7 +290,8 @@ const fala=(()=>{
   return jobs
  }
  function cleanRole(text){
-  return cap(clean(text).replace(/[.]$/,'').replace(/^(?:(?:eu|era|fui|sou|trabalhava|trabalhei|atuava|minha|meu|função|cargo|como|de|a|o|uma?|lá|na|foi)\s+)+/i,''))
+  const start=/^(?:(?:eu|era|fui|sou|trabalhava|trabalhei|atuava|minha|meu|função|cargo|como|de|a|o|uma?|lá|na|foi)\s+)+/i
+  return cap(clean(repair(clean(text)).text).replace(/[.]$/,'').replace(start,'').replace(/\s*,?\s+(?:e\s+)?(?:eu\s+)?(?:também\s+)?(?:eu\s+)?(?:era|fui|trabalhava como|fazia)\s+(?:também\s+)?(?:como\s+)?/gi,' e '))
  }
  // One answer may date every job: "Loja A de 2020 a 2021 Loja B de 2022 até hoje".
  function splitPeriods(text,names){
@@ -278,6 +352,8 @@ const fala=(()=>{
  function contact(text){
   const found=[]
   let s=text.replace(/\s+/g,' ').trim()
+  // "maria ponto silva p arroba": the lone letters belong to the same address.
+  s=s.replace(/((?:^|\s)[a-z0-9]+(?:\s+(?:ponto|underline|traço)\s+[a-z0-9]+)+)((?:\s+[a-z0-9]{1,3}){1,3})(?=\s*(?:@|arroba))/gi,(_,a,b)=>a+b.replace(/\s/g,''))
   s=s.replace(/([a-z0-9._%+-]+(?:\s+(?:ponto|underline|traço)\s+[a-z0-9]+)*)\s*(?:arroba|@)\s*([a-z0-9-]+(?:(?:\s+ponto\s+|\.)[a-z]+)+)/gi,(_,user,host)=>{
    const fix=t=>t.replace(/\s+ponto\s+/gi,'.').replace(/\s+underline\s+/gi,'_').replace(/\s+traço\s+/gi,'-').replace(/\s/g,'')
    found.push((fix(user)+'@'+fix(host)).toLowerCase());return ' | '
@@ -433,7 +509,7 @@ const fala=(()=>{
   const warnings=[]
   let result=null
   if(field===3){
-   const jobs=story(text)
+   const jobs=story(text)||(branded(text)&&tasks(text).unknown.length?employers(text).map(name=>({name,role:'',period:'',tasks:[],unknown:[]})):null)
    if(jobs){
     result=compose(jobs)
     if(jobs.length>1)warnings.push('Entendi '+jobs.length+' trabalhos. Use a entrevista para dizer a função e o período de cada um.')
@@ -445,6 +521,7 @@ const fala=(()=>{
    const first=text.match(/^\s*(?:eu\s+)?sem\s+(\S+)/i),misheard=field===5&&first&&infinitive(norm(first[1]))
    if(misheard)warnings.push('Ouvi “sem '+first[1]+'” e entendi “sei '+first[1]+'”. Confira.')
    const work=tasks(misheard?text.replace(/\bsem\b/i,'sei'):text)
+   if(work.fixes.length)warnings.push(heard(work.fixes)+' Confira.')
    if(work.unknown.length<work.lines.length){
     result=work.lines.map(s=>'• '+s).join('\n')
     if(work.unknown.length)warnings.push('Confira o que mantive como você falou: “'+work.unknown.join('”, “').slice(0,160)+'”.')
@@ -468,5 +545,5 @@ const fala=(()=>{
   const same=s=>norm(s).replace(/[•\s]+/g,' ').trim()
   return same(result)===same(text)&&!warnings.length?null:{draft:result,warnings,auto:true}
  }
- return {draft,story,parse,clean,tasks,places,period,splitPeriods,role:cleanRole,compose,structured,name,contact,shortPhone,goal,goals,status,education,studies,composeStudies,courses,incomplete,norm}
+ return {draft,story,parse,clean,tasks,places,period,splitPeriods,role:cleanRole,compose,structured,name,contact,shortPhone,goal,goals,status,education,studies,composeStudies,courses,incomplete,employers,branded,repair,heard,norm}
 })()

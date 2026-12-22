@@ -62,6 +62,8 @@ function combineJob(text){
 let verbatim=[]
 // Jobs named in one answer. Each one gets its own role, dates and tasks.
 let told=null
+// Words that were probably misheard and how they were read, to check at the end.
+let fixes=[]
 // Each course of study, with its own status and school.
 let studied=null
 function studyQuestions(){
@@ -99,6 +101,8 @@ function jobQuestions(){
  if(told.length>1)q.push(['Lugares','Você trabalhou em '+told.length+' lugares. Está certo?',told.map(j=>j.name?j.name+(j.role?' ('+j.role.toLowerCase()+')':''):j.role+' (falta o lugar)').join(', ')+'. Se estiver certo, toque em Responder. Se não, corrija a lista, um lugar por linha.','places'])
  return q.concat(perJob())
 }
+const another=()=>['Outro lugar','Você trabalhou em mais algum lugar?','Diga só o nome do lugar. Se não trabalhou em outro, toque em Não.','more']
+const blank=name=>({name,role:'',period:'',tasks:[],unknown:[]})
 function perJob(){
  const q=[]
  told.forEach((job,n)=>{
@@ -116,18 +120,35 @@ function answerJob(value){
  if(kind==='places'){
   const names=value.replace(/[\s.]+(?:sim|está certo|certo)[.]?$/i,'').split(/\s*[\n,;]\s*/).map(s=>fala.clean(s)).filter(Boolean)
   if(!/^(sim|certo|está certo|isso)[.!]?$/i.test(value)&&names.join('|')!==told.map(j=>j.name||j.role).join('|')){
-   told=names.map(name=>told.find(j=>(j.name||j.role)===name)||{name,role:'',period:'',tasks:[],unknown:[]})
-   queue=perJob()
+   told=names.map(name=>told.find(j=>(j.name||j.role)===name)||blank(name))
+   queue=[...perJob(),another()]
   }
   return
  }
+ if(kind==='more'){
+  if(/^(nao|nenhum|nenhuma|so (?:isso|esse|esses|essa|essas|la)|acabou|terminei|e so)\b/.test(plain(value))){
+   if(told.length===1&&$('jobIndex').value!=='all')queue=topics.map(t=>[...t,'detail'])
+   return
+  }
+  const name=value.replace(/^(?:sim|trabalhei sim)[\s,.!]*/i,'')
+  if(!name){queue=[['Outro lugar','Qual é o nome do outro lugar?','Diga só o nome. Se não lembrar, toque em Não.','more']];return}
+  const before=told.length
+  told.push(...(fala.story(name)||fala.employers(name).map(blank)).filter(j=>!told.some(t=>j.name&&plain(t.name)===plain(j.name))))
+  verbatim.push('Outro lugar: '+name)
+  // Ask only about the new places: what was skipped before stays skipped.
+  queue=told.length>before?[...perJob().filter(q=>q[4]>=before),another()]:[another()]
+  return
+ }
  const job=told[n],s=plain(value).replace(/[.!]+$/,'')
+ if(label!=='Período')fixes.push(...fala.repair(value).fixes)
  verbatim.push((job.name||job.role)+' · '+label+': '+value)
  const field={Lugar:'name',Função:'role',Período:'period',Atividades:'tasks'}[label]
  if(n&&/^(foi |era |fazia )?(o |a )?(igual|mesm[ao]|mesma coisa|mesma funcao)( .{0,20})?$/.test(s)){job[field]=told[n-1][field];return}
- if(label==='Lugar')job.name=fala.places('trabalhei '+value)[0]?.name||fala.role(value)
+ if(label==='Lugar')job.name=fala.places('trabalhei '+value)[0]?.name||fala.employers(value)[0]||value
  // "de 2020 a 2021 como caixa": keep the other facts given in the same answer.
- const also=/^(Função|Período)$/.test(label)&&fala.story('trabalhei na Empresa '+(label==='Função'?'como ':'')+value.replace(/^(?:eu )?(?:era|fui|trabalhei|como|de(?!\s*\d))\s+(?:como |de (?!\d))?/i,''))
+ // Two roles in one answer are not tasks: the question about tasks must still be asked.
+ const twoRoles=label==='Função'&&/\S\s+(?:e |também )+(?:eu )?(?:também )?(?:era|fui)\b/i.test(value)
+ const also=!twoRoles&&/^(Função|Período)$/.test(label)&&fala.story('trabalhei na Empresa '+(label==='Função'?'como ':'')+value.replace(/^(?:eu )?(?:era|fui|trabalhei|como|de(?!\s*\d))\s+(?:como |de (?!\d))?/i,''))
  const more=also&&also.length===1&&!also[0].unknown.length?also[0]:null
  if(more&&label==='Função'&&more.role&&(more.period||more.tasks.length)){
   job.role=more.role;job.period=job.period||more.period
@@ -194,7 +215,7 @@ function resetInterview(){
  jobs=[];jobId=-1;oldDetails=0;details.clear();checklist();$("jobContext").textContent=""
  quiet()
  if(waiting)shutDown('Redação interrompida. Você pode reativar a IA.')
- told=null;studied=null;waiting=false;verbatim=[];story='';extras=[];queue=[];current=null
+ told=null;fixes=[];studied=null;waiting=false;verbatim=[];story='';extras=[];queue=[];current=null
  reply.value='';$('history').textContent='';$('agree').checked=false
 }
 function exitTalk(){resetInterview();talk.close()}
@@ -223,6 +244,7 @@ function screen(title,hint,value=''){
  $('dictate').hidden=!Speech||review||waiting
  $('submitReply').hidden=reply.hidden=waiting
  $('omit').hidden=phase!=='follow'
+ $('omit').textContent=phase==='follow'&&current?.[3]==='more'?'Não':'Pular'
  $('approval').hidden=!review
  $('agree').checked=false
  $('submitReply').textContent=review?'Confirmar e usar':'Responder'
@@ -242,14 +264,15 @@ $('interview').onclick=()=>{
   jobs=splitJobs()
   if($('jobIndex').value==='all'){
    told=fala.incomplete(input.value);jobs=[];story=input.value
-   queue=perJob();advance()
+   queue=[...perJob(),another()];advance()
    return
   }
   jobId=Number($("jobIndex").value)
   initial=jobId<0?'':readDetails(jobs[jobId])
   oldDetails=details.size
  }
- screen(fields[i][1],['','','Diga o cargo ou a área que procura.','Conte uma experiência por vez, inclusive bicos ou ajuda em casa.','Diga o que estudou. Pode incluir mais de uma formação.','Conte quais tarefas você sabe fazer.','Conte que cursos ou projetos fez.'][i]+' Confira a resposta antes de enviar.'+(modelReady?'':' Sem o Qwen ativo, vou usar regras locais.'),initial)
+ const fresh=i===3&&jobId<0
+ screen(fresh?'Qual foi o último lugar onde você trabalhou?':fields[i][1],fresh?'Diga só o nome do lugar. Pode ser bico, casa de família ou por conta própria. Depois eu pergunto o que você fazia.':['','','Diga o cargo ou a área que procura.','Conte uma experiência por vez, inclusive bicos ou ajuda em casa.','Diga o que estudou. Pode incluir mais de uma formação.','Conte quais tarefas você sabe fazer.','Conte que cursos ou projetos fez.'][i]+' Confira a resposta antes de enviar.',initial)
 }
 function dictateAnswer(){
  quiet()
@@ -282,7 +305,7 @@ $('dictate').onclick=()=>{
 }
 function gaps(){
  const s=plain(story),q=[]
- if(told)return jobQuestions().concat(told.length===1?topics.map(t=>[...t,'detail']):[])
+ if(told)return jobId<0?[...jobQuestions(),another()]:jobQuestions().concat(topics.map(t=>[...t,'detail']))
  if(/\b(nao|nunca|jamais|nenhuma)\b/.test(s))return i===3&&!/nunca trabalhei|nao (tenho|tive) experiencia/.test(s)?topics.map(t=>[...t,'detail']):[]
  if(i===3){
   if(/supervisor[a]?\b/.test(s)&&!/supervisor[a]? (?:de |da |do |na |no |em )(?:area de )?[a-z]{3,}/.test(s.replace(/area de\s*$/,'')))
@@ -320,7 +343,7 @@ function advance(){
  screen('Organizando seu relato…','Processamento local. Você pode cancelar sem mudar o currículo.')
  writer.postMessage({section:fields[i][0],text:story})
 }
-$('omit').onclick=()=>{if(current?.[3]==="detail")details.delete(current[0]);advance()}
+$('omit').onclick=()=>{if(current?.[3]==="detail")details.delete(current[0]);if(current?.[3]==='more')answerJob('não');advance()}
 $('agree').onchange=()=>{$('talkStatus').textContent=''}
 reply.oninput=()=>{$('agree').checked=false}
 $('submitReply').onclick=()=>{
@@ -344,6 +367,12 @@ $('submitReply').onclick=()=>{
   if(i===3){
    const known=jobId<0?null:fala.parse(value)
    told=known?[known]:jobId<0?fala.story(value):null
+   // A short answer that is not a task is the name of the place.
+   if(!told&&jobId<0&&!/\b(nunca|nao)\b/.test(plain(value))&&value.split(/\s+/).length<=14){
+    const work=fala.tasks(value)
+    if(fala.branded(value)||work.unknown.length===work.lines.length&&!/\b(cuid|ajud|fazia|faco|fiz|vend|limp|lav)/.test(plain(value)))told=fala.employers(value).map(blank)
+    if(told&&!told.length)told=null
+   }
   }
   queue=gaps()
  }
@@ -359,6 +388,7 @@ $('submitReply').onclick=()=>{
    details.set(key,value.replace(/\s+/g,' '))
   }else details.delete(key)
  }
+ else if(current[3]==='more')answerJob(value)
  else if(!/^(pular|pule|nao sei|nao lembro|nao|sim|prefiro nao responder)[.!]?$/i.test(plain(value))||current[0]==='Situação'&&/^(sim|nao)[.!]?$/i.test(plain(value))){
   verbatim.push(current[0]+': '+value)
   if(current[3]==='job'){verbatim.pop();answerJob(value)}
@@ -417,6 +447,7 @@ function preview(generated){
  let note=safe?'Sugestão do Qwen. Confira se nenhum fato foi alterado.':generated?'A IA pode ter alterado detalhes. Usei a revisão por regras ou mantive sua fala.':'Revisão por regras locais. Confira os dados.'
  if(oldDetails)note+=" Esta edição substituirá os detalhes anteriores. Marque novamente tudo o que deseja manter."
  if(base?.warnings?.length)note+=' '+base.warnings.join(' ')
+ if(fixes.length)note+=' '+fala.heard(fixes)+' Confira.'
  checklist()
  screen('Confira antes de incluir',note,[draft,...extras].join('\n'))
 }

@@ -110,4 +110,16 @@ rv('parei na oitava série e depois fiz supletivo do ensino médio',4,'• Suple
 rv('fiz técnico em segurança do trabalho no Senai terminei em 2019 e agora faço graduação em engenharia civil',4,'• Técnico em segurança do trabalho, concluído em 2019, Senai\n• Graduação em engenharia civil, em andamento')
 // Nenhuma palavra com informação pode sumir em silêncio.
 for(const [s,w] of [['estudei o ensino médio à noite','noite'],['fiz magistério e trabalhei como professora','professora'],['estudei no colégio Dom Bosco o ensino médio completo','Dom Bosco'],['tenho ensino médio completo e faculdade de pedagogia trancada','trancada'],['estudei ensino fundamental e médio','médio']])eq('não perde: '+s,(vm.runInContext('reviewSpeech',c)(s,4)?.draft||s).includes(w),true)
+// Terceiro teste: lugares em lista, palavras trocadas e e-mail soletrado.
+const em=(s,...w)=>eq(s,f.employers(s),w)
+em('na Casas Bahias Riachuelo Magazine Luiza','Casas Bahia','Riachuelo','Magazine Luiza')
+em('no mercado do seu João','Mercado do seu João')
+em('Padaria Modelo e Mercado Exemplo','Padaria Modelo','Mercado Exemplo')
+eq('função trocada',f.role('caixa e também era tem dente de telemarketing'),'Caixa e atendente de telemarketing')
+t('organizava planilhas fechava a caixa entregava os valores e eu tenho dimento ao público','Organização de planilhas','Fechamento de caixa','Entrega de valores','Atendimento ao público')
+eq('e-mail soletrado',f.contact('maria ponto exemplo p@exemplo.com 11 90000-0000'),'maria.exemplop@exemplo.com\n(11) 90000-0000')
+eq('e-mail comum',f.contact('Rua Azul 11 90000-0000 joao@exemplo.com'),'joao@exemplo.com\n(11) 90000-0000\nRua Azul')
+for(const s of ['auxiliar de cozinha','ajudante de pintor','vendedora de loja','atendente de padaria','eu organizava o estoque e atendia no balcão','cuidadora de crianças'])eq('não mexe: '+s,f.repair(s).fixes,[])
+eq('palavra partida',f.role('opera dor de caixa'),'Operador de caixa')
+eq('frase conhecida não é dúvida',f.tasks('tenho dimento ao público').unknown,[])
 console.log(n-bad+' de '+n+' certas');process.exit(bad?1:0)

@@ -3,7 +3,7 @@ const fields=[
  ['Nome','Como você se chama?','Diga seu nome como quer que apareça no currículo.',100],
  ['Contato','Como podem falar com você?','Informe telefone com DDD ou e-mail. Você também pode incluir sua cidade e estado.',220],
  ['Objetivo','Que trabalho você procura?','Por exemplo, atendente de loja ou auxiliar de cozinha.',250],
- ['Experiência','Onde você já trabalhou?','Inclua um trabalho ou bico por vez. Use a entrevista para detalhar cada um. Se busca o primeiro emprego, pode pular.',12000],
+ ['Experiência','Onde você já trabalhou?','Toque em Entrevistar e responda uma pergunta por vez. Se busca o primeiro emprego, pode pular.',12000],
  ['Formação','Até onde você estudou?','Informe o curso, a escola e se já terminou ou ainda está estudando.',1000],
  ['Habilidades','O que você sabe fazer?','Responda por conta própria ou descubra suas habilidades com perguntas sobre a sua rotina.',1200],
  ['Cursos e projetos','Quer incluir cursos ou projetos?','Vale mencionar cursos livres, trabalho voluntário ou projetos da escola.',1500]
@@ -134,7 +134,7 @@ function show(n){closeProposal()
   input.maxLength=max;input.value=answers[i]
   input.rows=i<3?3:5
   $('mic').hidden=!Speech
-  $('disclosure').textContent=Speech?'Fale com calma, pode fazer pausas. Toque em “Terminei de falar” quando acabar.':'Use o microfone do teclado do celular ou digite sua resposta.'
+  $('disclosure').textContent=Speech?'Fale com calma, pode fazer pausas. Toque em “Terminei de falar” quando acabar. Se sair alguma palavra errada, corrija no texto ou peça para alguém ajudar você.':'Use o microfone do teclado do celular ou digite sua resposta.'
   update()
  }
  $('title').focus({preventScroll:true})
