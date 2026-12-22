@@ -69,7 +69,7 @@ function load(files){
  $('status').textContent=file.name+' · '+n+' / '+reader.numPages
  const page=await reader.getPage(n)
  const content=await page.getTextContent()
- batch.push({doc,reader,n,name:file.name,turn:0,text:content.items.map(x=>x.str).join(' ').replace(/\s+/g,' ')})
+ batch.push({doc,reader,n,name:file.name,turn:0,lines:toLines(content.items),text:content.items.map(x=>x.str).join(' ').replace(/\s+/g,' ')})
  }
  pages=pages.concat(batch)
  }catch{errors.push(file.name)}
@@ -147,7 +147,7 @@ function stopAI(message){
  controls(false);$('summary').hidden=true
  ready=generating=false; $("options").hidden=$("fullSummary").hidden=true
  $('enable').textContent='Ativar IA local'
- $('send').textContent=mode==='diff'?'Analisar':'Buscar trechos'
+ $('send').textContent=mode==='diff'?'Perguntar':'Buscar trechos'
  $('notice').textContent=message
 }
 function resetAnswer(){
@@ -175,7 +175,7 @@ $('enable').onclick=async()=>{
   if(data.text)$('notice').textContent='Preparando Qwen · '+Math.round(data.progress*100)+'% · Aguarde antes de perguntar.'
   if(data.ready){
    ready=true; $('summary').hidden=$('options').hidden=$('fullSummary').hidden=mode==='diff'
-   $('send').textContent=mode==='diff'?'Analisar':'Perguntar'
+   $('send').textContent=mode==='diff'?'Perguntar':'Perguntar'
   }
   if(data.stage)$("notice").textContent=data.stage
   if(data.limited)$("coverage").append(" · Um resultado atingiu o limite de geração.")
@@ -221,6 +221,7 @@ function retrieve(question,summary,selected){
  return chunks.sort((a,b)=>b.score-a.score).slice(0,4)
 }
 import {collect} from './collect.mjs'
+import {toLines,sentence,weight,headline,answer as answerFrom} from './comparar.mjs?v=1'
 function clearReport(){
  output=null;analysisRefs=[]
  $('coverage').textContent=''
@@ -231,7 +232,7 @@ function ask(summary,all=false){
  if(generating)return
  const question=all?'Resuma os documentos em tópicos, incluindo os pontos principais, decisões e prazos.':summary?'Resuma esta página em tópicos.':$('question').value.trim()
  if(!question)return
- if(!summary&&!all&&(mode==='diff'||groups.length>1&&/\b(diferencas?|mudou|mudancas?|alteracoes|alterado|comparar|compare|comparacao|divergencias?)\b/.test(normalize(question)))){requestAnalysis(question);return}
+ if(!summary&&!all&&(mode==='diff'||groups.length>1&&/\b(diferencas?|mudou|mudancas?|alteracoes|alterado|comparar|compare|comparacao|divergencias?)\b/.test(normalize(question)))){askDifferences(question);return}
  archive()
  $('asked').textContent=question;$('asked').hidden=false
  if(ready&&!summary&&!all)$('question').value=''
@@ -342,6 +343,7 @@ async function recognize(targets){
     const text=data.text.trim().replace(/\s+/g,' ')
     if(!text){failed++;continue}
     p.text=text
+    p.lines=data.text.split('\n').map(s=>({text:s.replace(/\s+/g,' ').trim()})).filter(l=>l.text)
     p.ocr=true
     done++
    }catch{failed++}
@@ -396,9 +398,10 @@ function setMode(next){
  $('tools').open=mode==='page'
  panel(mode==='page'?'viewer':'assistant')
  $('compare').hidden=mode!=='diff'
+ $('assistant').classList.toggle('comparing',mode==='diff')
  $('scope').parentElement.hidden=mode==='diff'
- $('question').placeholder=mode==='diff'?'O que mudou entre as versões?':'Pergunte sobre os PDFs…'
- $('send').textContent=mode==='diff'?'Analisar':ready?'Perguntar':'Buscar trechos'
+ $('question').placeholder=mode==='diff'?'Pergunte. Exemplo: o que mudou no prazo?':'Pergunte sobre os PDFs…'
+ $('send').textContent=mode==='diff'?'Perguntar':ready?'Perguntar':'Buscar trechos'
  $('options').hidden=$('fullSummary').hidden=$('summary').hidden=mode==='diff'||!ready
  for(const [id,name] of [['chatTab','chat'],['diffTab','diff']]){
   $(id).classList.toggle('primary',mode===name)
@@ -424,7 +427,7 @@ $('demoCompare').onclick=async()=>{
 function compare(){
  differences=null;queued=pending=''
  diffWorker?.terminate();diffWorker=null
- $('changes').replaceChildren();$('more').hidden=true
+ $('changes').replaceChildren();$('more').hidden=true;$('looks').hidden=true
  const a=groups[$('old').value],b=groups[$('new').value]
  if(!a||!b||a===b){
   $('stats').textContent=groups.length<2?'Use “Adicionar PDFs” para abrir a segunda versão.':'Selecione dois arquivos diferentes.'
@@ -439,34 +442,144 @@ function compare(){
  $('stats').textContent='Comparando…'
  const worker=diffWorker=new Worker(new URL('diff.js',import.meta.url),{type:'module'})
  worker.onerror=()=>{$('stats').textContent='Não foi possível comparar estes arquivos.'}
- worker.onmessage=({data:{changes,rough}})=>{
+ worker.onmessage=({data:report})=>{
   if(worker!==diffWorker)return
   worker.terminate()
-  $('stats').textContent=(rough?'Muitas alterações. Exibindo páginas diferentes na ordem atual.':changes.length?changes.length+' diferenças no texto.':'Nenhuma diferença no texto extraído.')+warn
-  differences={a,b,changes,rough,warn}
-  if(queued){const ask=queued;queued='';requestAnalysis(ask)}
+  const {changes}=report
+  $('stats').textContent=headline(report)+warn
+  differences={a,b,report,changes:changes.map(c=>({old:c.old,next:c.next})),warn}
+  differences.looking=showLooks(a,b)
+  if(queued){const ask=queued;queued='';answerDifferences(ask)}
+  // One card per subject. Inside it, what changed, what left and what came in.
+  const cards=[]
+  for(const c of changes){
+   let card=cards.find(x=>x.name===c.section)
+   if(!card)cards.push(card={name:c.section,list:[]})
+   card.list.push(c)
+  }
   let cursor=0
   function more(){
-   for(const item of changes.slice(cursor,cursor+25)){
-    const el=document.createElement('article'),title=document.createElement('b')
-    title.textContent=rough?'Página diferente':item.old&&item.next?'Alteração':item.old?'Remoção':'Inclusão'
-    el.append(title)
-    for(const [entry,group,label,tag] of [[item.old,a,'Antes','del'],[item.next,b,'Depois','ins']]){
-     if(!entry)continue
-     const p=group[entry.page],button=document.createElement('button'),mark=document.createElement(tag)
-     mark.textContent=entry.text
-     button.append(label+' · '+p.name+' · pág. '+p.n+(entry.last>entry.page?' a '+group[entry.last].n:'')+'  ↗',document.createElement('br'),(entry.lead||'')+' ',mark,' '+(entry.tail||''))
-     button.onclick=()=>jump(p);el.append(button)
-    }
+   for(const {name,list} of cards.slice(cursor,cursor+12)){
+    const el=document.createElement('article'),title=document.createElement('h3')
+    title.textContent=name||(cards.length>1?'Começo do documento':'Mudanças');el.append(title)
+    const rank=c=>c.old&&c.next?0:c.old?1:2
+    for(const c of list.slice().sort((x,y)=>rank(x)-rank(y)))el.append(changeButton(c,a,b))
     $('changes').append(el)
    }
-   cursor+=25;$('more').hidden=cursor>=changes.length
+   cursor+=12;$('more').hidden=cursor>=cards.length
+   if(cursor>=cards.length&&report.untouched.length&&changes.length){
+    const same=document.createElement('p');same.id='same'
+    same.textContent='Sem mudanças em: '+report.untouched.slice(0,12).join(', ')+(report.untouched.length>12?' e mais '+(report.untouched.length-12):'')+'.'
+    $('changes').append(same)
+   }
   }
   $('more').onclick=more;more()
  }
- worker.postMessage([a,b].map(g=>g.map(p=>p.text)))
+ worker.postMessage([a,b].map(g=>g.map(p=>p.lines?.length?p.lines:p.text.trim()?[{text:p.text}]:[])))
 }
-$('compareNow').onclick=$('old').onchange=$('new').onchange=compare
+function changeButton(c,a,b){
+ const el=document.createElement('button'),head=document.createElement('small')
+ const line=(label,...parts)=>{const s=document.createElement('span');s.className='side';s.append(label,...parts);el.append(s)}
+ const tag=(name,text)=>{const m=document.createElement(name);m.textContent=text;return m}
+ const page=c.next?b[c.next.page]:a[c.old.page]
+ el.className=c.old&&c.next?'edited':c.old?'gone':'came'
+ head.textContent=(c.old&&c.next?'Mudou':c.old?'Saiu':'Entrou')+' · pág. '+page.n+' ↗'
+ el.append(head)
+ if(c.old&&c.next){
+  if(c.notes?.length)line(tag('b',sentence({...c,words:null})))
+  if(c.words){
+   const show=side=>c.words.filter(w=>w.op===0||w.op===side).flatMap(w=>[w.op?tag(side<0?'del':'ins',w.text):w.text,' '])
+   line('Antes: ',...show(-1));line('Agora: ',...show(1))
+  }else{line('Antes: ',c.old.text);line('Agora: ',c.next.text)}
+  if(c.negation){const n=tag('span','Atenção: mudou uma palavra que pode inverter o sentido, como “não” ou “exceto”.');n.className='alert';el.append(n)}
+ }else line((c.old||c.next).text)
+ el.onclick=()=>jump(page)
+ return el
+}
+// The text report ignores the design, so say plainly whether the first page looks different.
+async function showLooks(a,b){
+ const ticket=differences,box=$('looks')
+ box.hidden=true;box.replaceChildren()
+ try{
+  const [x,y]=await Promise.all([a,b].map(g=>glance(g[0])))
+  if(ticket!==differences)return
+  const notes=[]
+  const apart=Math.abs(x.hue-y.hue),far=Math.min(apart,12-apart)>1
+  if(x.share>.004&&y.share>.004?far:Math.abs(x.share-y.share)>.01)notes.push('cores')
+  if(Math.abs(x.ratio-y.ratio)>.03)notes.push('tamanho da página')
+  const photo=y.images>x.images?' Entrou uma imagem ou foto.':y.images<x.images?' Saiu uma imagem ou foto.':''
+  const count=a.length!==b.length?' O arquivo passou de '+a.length+' para '+b.length+' página'+(b.length>1?'s':'')+'.':''
+  const text=notes.length?'O visual da primeira página também mudou: '+notes.join(' e ')+'.':photo||count?'':'Na primeira página, as cores e a quantidade de imagens são as mesmas.'
+  box.append((text+photo+count).trim())
+  ticket.looks=(text+photo+count).trim()
+  const row=document.createElement('div')
+  for(const [v,g,label] of [[x,a,'Antes'],[y,b,'Agora']]){
+   const button=document.createElement('button')
+   button.append(v.canvas,label+' ↗');button.onclick=()=>jump(g[0]);row.append(button)
+  }
+  box.append(row);box.hidden=false
+ }catch{if(ticket===differences)box.hidden=true}
+}
+async function glance(p){
+ const page=await p.reader.getPage(p.n),rotation=(page.rotate+p.turn)%360
+ const base=page.getViewport({scale:1,rotation}),viewport=page.getViewport({rotation,scale:260/base.width})
+ const canvas=document.createElement('canvas')
+ canvas.width=viewport.width;canvas.height=viewport.height
+ const context=canvas.getContext('2d',{willReadFrequently:true})
+ await page.render({canvasContext:context,viewport,background:'white'}).promise
+ const {data}=context.getImageData(0,0,canvas.width,canvas.height),hues=new Map()
+ for(let k=0;k<data.length;k+=16){
+  const [r,g,b]=data.subarray(k,k+3),max=Math.max(r,g,b),d=max-Math.min(r,g,b)
+  if(d<45)continue
+  const h=max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4,slot=Math.round(h*2)%12
+  hues.set(slot,(hues.get(slot)||0)+1)
+ }
+ const [slot,size]=[...hues].sort((m,n)=>n[1]-m[1])[0]||[]
+ const {fnArray}=await page.getOperatorList(),ops=pdf.OPS
+ const images=fnArray.filter(f=>[ops.paintImageXObject,ops.paintInlineImageXObject].includes(f)).length
+ return {canvas,ratio:base.height/base.width,images,hue:slot??0,share:(size||0)/(data.length/16)}
+}
+function askDifferences(question){
+ if(mode!=='diff')setMode('diff')
+ if(groups.length<2||$('old').value===$('new').value){$('stats').scrollIntoView({block:'nearest'});return}
+ if(!differences){queued=question;return}
+ answerDifferences(question)
+}
+// Answers come only from the report, so they work without the model and never invent a change.
+function answerDifferences(question){
+ const {a,b,report,looks}=differences,found=answerFrom(question,report)
+ archive();clearReport();$('sources').replaceChildren()
+ $('asked').hidden=false;$('asked').textContent=question;$('question').value=''
+ const el=$('answer');el.replaceChildren()
+ const say=text=>{const p=document.createElement('div');p.textContent=text;el.append(p)}
+ if(found.visual){
+  say(looks||'Conferindo o visual…')
+  const line=el.lastChild,ticket=differences
+  if(!looks)ticket.looking.then(()=>{line.textContent=ticket.looks||'Não consegui conferir o visual. Compare as páginas no leitor.'})
+ }
+ else if(!found.changes.length){
+  const parts=[...new Set(report.changes.map(c=>c.section).filter(Boolean))]
+  say(!report.changes.length?headline(report):found.search?'Não encontrei mudança com essas palavras. '+(parts.length?'Houve mudanças em: '+parts.join(', ')+'.':''):found.title+': não encontrei nenhuma mudança no texto.')
+ }else{
+  say(found.general?headline(report)+(report.changes.length>8?' As principais:':''):found.title+': '+found.changes.length+(found.changes.length===1?' mudança.':' mudanças.'))
+  const top=found.changes.slice().sort((x,y)=>weight(y)-weight(x)).slice(0,found.general?8:15),shown=found.changes.filter(c=>top.includes(c))
+  for(const name of new Set(shown.map(c=>c.section))){
+   if(name&&name!==found.title){const t=document.createElement('b');t.textContent=name;el.append(t)}
+   const ul=document.createElement('ul')
+   for(const c of shown.filter(c=>c.section===name)){
+    const li=document.createElement('li'),link=document.createElement('button'),p=c.next?b[c.next.page]:a[c.old.page]
+    link.className='cite';link.textContent='pág. '+p.n+' ↗';link.onclick=()=>jump(p)
+    li.append(sentence(c)+' ',link);ul.append(li)
+   }
+   el.append(ul)
+  }
+  if(found.changes.length>shown.length)say('Mais '+(found.changes.length-shown.length)+' na lista acima.')
+  if(found.general&&looks)say(looks)
+ }
+ $('asked').scrollIntoView({block:'start'})
+}
+$('aiDiff').ontoggle=()=>$('assistant').classList.toggle('withAI',$('aiDiff').open)
+$('old').onchange=$('new').onchange=compare
 $('swap').onclick=()=>{const n=$('old').value;$('old').value=$('new').value;$('new').value=n;compare()}
 function resetThread(){
  pending=queued=''
@@ -484,7 +597,7 @@ function archive(){
  $('thread').append(el);$('thread').scrollTop=$('thread').scrollHeight
 }
 function controls(lock){
- for(const id of ['scope','send','summary','fullSummary','newChat','old','new','swap','compareNow','analyze','chatTab','diffTab','remove','up','down'])$(id).disabled=lock
+ for(const id of ['scope','send','summary','fullSummary','newChat','old','new','swap','analyze','chatTab','diffTab','remove','up','down'])$(id).disabled=lock
  $('engine').disabled=!!worker
 }
 $('scope').onchange=$('newChat').onclick=()=>resetAnswer()
@@ -530,7 +643,7 @@ function requestAnalysis(question){
   $('enable').focus();$('enable').scrollIntoView({block:'center'})
   return
  }
- const {changes,a,b,warn,rough}=differences
+ const {changes,a,b,warn}=differences
  archive();clearReport()
  $('answer').replaceChildren();$('sources').replaceChildren()
  $('asked').hidden=false;$('asked').textContent=question
@@ -567,7 +680,7 @@ function requestAnalysis(question){
   }
  }
  flush()
- $('coverage').textContent=(rough?'Comparação por páginas':'Comparação textual')+' · '+blocks.length+' bloco(s). Confira as alterações destacadas.'+warn
+ $('coverage').textContent='Comparação textual'+' · '+blocks.length+' bloco(s). Confira as alterações destacadas.'+warn
  generating=true;controls(true)
  $('enable').textContent='Interromper IA'
  $('notice').textContent='Analisando as alterações…'
