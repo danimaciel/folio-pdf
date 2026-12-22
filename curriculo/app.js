@@ -176,6 +176,10 @@ $('next').onclick=async()=>{
  if(rec){rec.stop();$('status').textContent='Confira a transcrição e toque novamente para continuar.';return}
  if(i<fields.length){
   update()
+  if(i<3&&input.value.trim()){
+   const tidy=[fala.name,fala.contact,fala.goal][i](input.value)
+   if(tidy&&tidy.length<=input.maxLength){input.value=tidy;update()}
+  }
   if(i<2&&!answers[i].trim()){$('status').textContent='Preencha este campo para continuar.';input.focus();return}
   if(i>=3&&input.value.trim()&&checkedText.get(i)!==input.value&&propose(true))return
   const n=editing?fields.length:i+1

@@ -53,6 +53,9 @@ function professional(text,skills=false){
 function reviewSpeech(raw,field){
  const text=raw.trim()
  if(text.startsWith("•")&&!/\n(?:eu |já )/i.test(text))return null
+ if(field===3&&fala.structured(text))return null
+ const neat=fala.draft(text,field)
+ if(neat)return neat
  const warnings=[],items=[]
  const cap=s=>s.charAt(0).toUpperCase()+s.slice(1)
  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()

@@ -50,11 +50,55 @@ function combineJob(text){
   if(value)lines.push(check.value+': '+value)
  }
  const result=jobs.slice()
+ // Several new jobs keep the blank line that separates them.
+ if(told?.length>1)return [...result,text].join('\n\n')
  result[jobId<0?result.length:jobId]=lines.join('\n')
  return result.join('\n\n')
 }
 
 let verbatim=[]
+// Jobs named in one answer. Each one gets its own role, dates and tasks.
+let told=null
+function jobQuestions(){
+ const q=[]
+ if(told.length>1)q.push(['Lugares','Você trabalhou em '+told.length+' lugares. Está certo?',told.map(j=>j.name).join(', ')+'. Se estiver certo, toque em Responder. Se não, corrija a lista, um lugar por linha.','places'])
+ return q.concat(perJob())
+}
+function perJob(){
+ const q=[]
+ told.forEach((job,n)=>{
+  const same=n?' Se foi igual ao anterior, diga “igual”.':''
+  const at=(job.name||job.role)+': '
+  if(!job.role)q.push(['Função',at+'qual era sua função?','Por exemplo, caixa ou vendedora.'+same,'job',n])
+  if(!job.period)q.push(['Período',at+'quando começou e quando saiu?','Por exemplo, janeiro de 2022 a março de 2023. Se ainda trabalha lá, diga “até hoje”.','job',n])
+  if(!job.tasks.length)q.push(['Atividades',at+'o que você fazia no dia a dia?','Conte suas tarefas do seu jeito.'+same,'job',n])
+ })
+ return q
+}
+function answerJob(value){
+ const [label,,,kind,n]=current
+ if(kind==='places'){
+  const names=value.replace(/[\s.]+(?:sim|está certo|certo)[.]?$/i,'').split(/\s*[\n,;]\s*/).map(s=>fala.clean(s)).filter(Boolean)
+  if(!/^(sim|certo|está certo|isso)[.!]?$/i.test(value)&&names.join('|')!==told.map(j=>j.name).join('|')){
+   told=names.map(name=>told.find(j=>j.name===name)||{name,role:'',period:'',tasks:[],unknown:[]})
+   queue=perJob()
+  }
+  return
+ }
+ const job=told[n],s=plain(value).replace(/[.!]+$/,'')
+ verbatim.push(job.name+' · '+label+': '+value)
+ const field={Função:'role',Período:'period',Atividades:'tasks'}[label]
+ if(n&&/^(foi |era |fazia )?(o |a )?(igual|mesm[ao]|mesma coisa|mesma funcao)( .{0,20})?$/.test(s)){job[field]=told[n-1][field];return}
+ if(label==='Função')job.role=fala.role(value)
+ if(label==='Atividades')job.tasks=fala.tasks(value).lines
+ if(label==='Período'){
+  const all=fala.splitPeriods(value,told.map(j=>j.name))
+  if(all.size>1){
+   all.forEach((when,k)=>{told[k].period=when})
+   queue=queue.filter(q=>!(q[0]==='Período'&&told[q[4]]?.period))
+  }else job.period=fala.period(value)
+ }
+}
 let writer,modelReady=false,waiting=false,recording,phase,story,extras,queue,current
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 function shutDown(message){
@@ -103,7 +147,7 @@ function resetInterview(){
  jobs=[];jobId=-1;oldDetails=0;details.clear();checklist();$("jobContext").textContent=""
  quiet()
  if(waiting)shutDown('Redação interrompida. Você pode reativar a IA.')
- waiting=false;verbatim=[];story='';extras=[];queue=[];current=null
+ told=null;waiting=false;verbatim=[];story='';extras=[];queue=[];current=null
  reply.value='';$('history').textContent='';$('agree').checked=false
 }
 function exitTalk(){resetInterview();talk.close()}
@@ -186,6 +230,7 @@ $('dictate').onclick=()=>{
 }
 function gaps(){
  const s=plain(story),q=[]
+ if(told)return jobQuestions().concat(told.length===1?topics.map(t=>[...t,'detail']):[])
  if(/\b(nao|nunca|jamais|nenhuma)\b/.test(s))return i===3&&!/nunca trabalhei|nao (tenho|tive) experiencia/.test(s)?topics.map(t=>[...t,'detail']):[]
  if(i===3){
   if(/supervisor[a]?\b/.test(s)&&!/supervisor[a]? (?:de |da |do |na |no |em )(?:area de )?[a-z]{3,}/.test(s.replace(/area de\s*$/,'')))
@@ -199,6 +244,7 @@ function gaps(){
  }
  if(i===3)q.push(...topics.map(t=>[...t,"detail"]))
  if(i===4){
+  if(/\b(supletivo|eja|encceja)\b/.test(s)&&!/\b(medio|fundamental)\b/.test(s))q.push(['Nível','Foi do ensino fundamental ou do ensino médio?','Se não souber, pode pular.','level'])
   if(!/\b(conclui|concluido|completo|cursando|andamento|incompleto|terminei|formad[ao])\b/.test(s))q.push(['Situação','Você terminou os estudos ou ainda está cursando?','Se citou vários cursos, indique a situação de cada um.'])
   if(!/\b(escola|faculdade|universidade|instituto|senai|senac)\b/.test(s))q.push(['Instituição','Onde você estudou?','Se preferir, pule esta pergunta.'])
  }
@@ -211,12 +257,12 @@ function advance(){
  current=queue.shift()
  if(current){
   phase='follow'
-  screen(current[1],current[2]+(details.has(current[0])?" Revise a resposta anterior. Pular remove este detalhe da nova versão.":""),details.get(current[0])||"")
+  screen(current[1],current[2]+(details.has(current[0])?" Revise a resposta anterior. Pular remove este detalhe da nova versão.":""),details.get(current[0])||(current[3]==='places'?told.map(j=>j.name).join('\n'):''))
   return
  }
  phase='writing'
  // Keep follow-up details separate so the model cannot attach dates to the wrong employer.
- if(!modelReady||new TextEncoder().encode(story).length>2100)return preview('')
+ if(!modelReady||told||fala.draft(story,i)||new TextEncoder().encode(story).length>2100)return preview('')
  waiting=true
  screen('Organizando seu relato…','Processamento local. Você pode cancelar sem mudar o currículo.')
  writer.postMessage({section:fields[i][0],text:story})
@@ -241,8 +287,14 @@ $('submitReply').onclick=()=>{
  }
  if(phase==='first'){
   if(i===3&&/\n\s*\n/.test(value)){$("talkStatus").textContent='Registre um trabalho por vez. Para outro trabalho, confirme o primeiro e adicione uma nova experiência.';return}
-  verbatim.push(value);story=value;queue=gaps()
+  verbatim.push(value);story=value
+  if(i===3){
+   const known=jobId<0?null:fala.parse(value)
+   told=known?[known]:jobId<0?fala.story(value):null
+  }
+  queue=gaps()
  }
+ else if(current[3]==='places')answerJob(value)
  else if(current[3]==='detail'){
   const key=current[0],s=plain(value).replace(/[.!?]+$/,'')
   if(/^(sim|talvez|acho que sim|nao tenho certeza)$/.test(s)){
@@ -254,9 +306,12 @@ $('submitReply').onclick=()=>{
    details.set(key,value.replace(/\s+/g,' '))
   }else details.delete(key)
  }
- else if(!/^(pular|pule|nao sei|nao lembro|nao|sim|prefiro nao responder)[.!]?$/i.test(plain(value))){
+ else if(!/^(pular|pule|nao sei|nao lembro|nao|sim|prefiro nao responder)[.!]?$/i.test(plain(value))||current[0]==='Situação'&&/^(sim|nao)[.!]?$/i.test(plain(value))){
   verbatim.push(current[0]+': '+value)
-  if(current[3]==='replace')story=value
+  if(current[3]==='job'){verbatim.pop();answerJob(value)}
+  else if(current[3]==='replace')story=value
+  else if(current[3]==='level'){const level=plain(value).match(/medio|fundamental/);if(level)story+=' do ensino '+level[0].replace('medio','médio')}
+  else if(current[0]==='Situação'&&fala.education(story)&&fala.status(value))story+=' '+{concluído:'terminei',incompleto:'incompleto','em andamento':'cursando'}[fala.status(value)]
   else extras.push(detail(current[0],value))
  }
  advance()
@@ -290,20 +345,21 @@ function refine(sentence){
  return 'Atuação como '+match[2]+' '+match[1]+'\n'+tasks
 }
 function detail(label,value){
- const activity=label==='Atividades'&&professional(value)
- if(activity)return activity
- if(label==='Período')value=value.replace(/^(?:eu )?(?:trabalhei |fiquei )?(?:por |durante )/i,'')
- if(label==='Função')value=value.replace(/^(?:eu )?(?:(?:trabalhava|trabalhei|atuava) como |era )/i,'')
+ if(label==='Atividades')return fala.tasks(value).lines.join('\n')
+ if(label==='Função')return 'Função: '+fala.role(value)
+ if(label==='Período')return 'Período: '+fala.period(value)
+ if(label==='Situação')return 'Situação: '+(fala.status(value)||value)
  if(label==='Instituição')value=value.replace(/^(?:eu )?estudei (?:na |no |em )/i,'')
  return label+': '+value
 }
 function preview(generated){
  waiting=false;phase='review'
  const sensitive=/\b(nao|nem|nunca|so|apenas|nada|ainda|sem|ajudava|ajudei|auxiliava|cursando|incompleto|pretendo|quero|gostaria|talvez|quase|as vezes|aprendendo|desisti|parei|tranquei|interrompi)\b/.test(plain(story))
- const base=i>=3&&!sensitive?reviewSpeech(story,i):null
+ const neat=told?{draft:fala.compose(told),warnings:told.some(j=>j.unknown?.length)?['Confira os trechos que mantive como você falou.']:[]}:i>=3?fala.draft(story,i):null
+ const base=neat||(i>=3&&!sensitive?reviewSpeech(story,i):null)
  const safe=!sensitive&&generated&&supported(story,generated)&&!base?.warnings?.length
- const target=i===2&&story.replace(/^(?:eu )?(?:quero|gostaria de|pretendo) (?:trabalhar|atuar) como (.+)$/i,(_,role)=>role[0].toUpperCase()+role.slice(1))
- const draft=safe?generated.trim():target||(!sensitive&&i===3&&refine(story))||base?.draft||story
+ const target=i===2&&fala.goal(story)
+ const draft=safe?generated.trim():target||neat?.draft||(!sensitive&&i===3&&refine(story))||base?.draft||story
  let note=safe?'Sugestão do Qwen. Confira se nenhum fato foi alterado.':generated?'A IA pode ter alterado detalhes. Usei a revisão por regras ou mantive sua fala.':'Revisão por regras locais. Confira os dados.'
  if(oldDetails)note+=" Esta edição substituirá os detalhes anteriores. Marque novamente tudo o que deseja manter."
  if(base?.warnings?.length)note+=' '+base.warnings.join(' ')

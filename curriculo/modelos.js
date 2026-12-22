@@ -105,7 +105,7 @@ window.designer=(()=>{
    const start=x+indent
    const parts=keys.map((k,j)=>{
     const rows=[]
-    const grouped=k===3&&(/\n\s*\n/.test(values[k])||/^(Competências técnicas|Ferramentas|Projetos|Resultados):/m.test(values[k]))
+    const grouped=k===3&&(fala.structured(values[k])||/\n\s*\n/.test(values[k])||/^(Competências técnicas|Ferramentas|Projetos|Resultados):/m.test(values[k]))
     const paragraphs=values[k].split(/\n/)
     for(const [n,line] of paragraphs.entries()){
      if(!line.trim())continue
