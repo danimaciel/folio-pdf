@@ -157,25 +157,26 @@ $('interview').onclick=()=>{
 }
 function dictateAnswer(){
  quiet()
- const r=new Speech()
- recording=r;r.lang='pt-BR';r.interimResults=false;r.continuous=false
+ const before=reply.value,max=input.maxLength
+ let full=false
  reply.readOnly=true
- $('dictate').textContent='Parar de ouvir'
- $('talkStatus').textContent='Ouvindo…'
- const fail=()=>{
-  if(recording!==r)return
-  quiet();$('talkStatus').textContent='Não registrei uma fala. Tente de novo ou use o teclado.'
- }
- r.onerror=r.onend=fail
- r.onresult=e=>{
-  if(recording!==r)return
-  const value=[reply.value.trim(),e.results[e.resultIndex][0].transcript.trim()].filter(Boolean).join(' ')
-  quiet()
-  if(value.length>input.maxLength){$('talkStatus').textContent='A resposta ficou longa. Tente uma frase menor.';return}
-  reply.value=value
-  $('talkStatus').textContent='Confira o que ouvi e toque em Responder.'
- }
- try{r.start()}catch{fail()}
+ $('dictate').textContent='Terminei de falar'
+ $('talkStatus').textContent='Ouvindo… Pode fazer pausas.'
+ const r=startDictation({
+  onText(text){
+   if(recording!==r||full)return
+   const next=fitDictation(before,text,' ',max)
+   full=next.full
+   reply.value=next.text
+   if(full)r.stop()
+  },
+  onEnd(reason,text){
+   if(recording&&recording!==r)return
+   quiet()
+   $('talkStatus').textContent=dictationMessage(full?'limit':reason,text)||'Confira o que ouvi e toque em Responder.'
+  }
+ })
+ recording=r
 }
 $('dictate').onclick=()=>{
  if(recording)return recording.stop()

@@ -76,6 +76,7 @@ function update(){
  $("undo").hidden=!originals.has(i)
 
  answers[i]=input.value
+ window.saveDraft?.()
  if(i===3&&window.refreshJobs)refreshJobs()
  $('count').textContent=input.value.length+' / '+fields[i][3]
  $('next').textContent=editing?'Salvar e revisar':!input.value.trim()&&i>1?'Pular':i===fields.length-1?'Revisar':'Continuar →'
@@ -93,6 +94,7 @@ function show(n){closeProposal()
  $("interview").textContent=i===3?"Entrevistar sobre este trabalho":"Conversar sobre esta seção"
  $("aiBar").hidden=i<2
  const review=i===fields.length
+ if(review)window.saveDraft?.()
  if(window.designer)designer.show(review)
  $('entry').hidden=review
  $('fields').replaceChildren()
@@ -120,7 +122,7 @@ function show(n){closeProposal()
   input.maxLength=max;input.value=answers[i]
   input.rows=i<3?3:5
   $('mic').hidden=!Speech
-  $('disclosure').textContent=Speech?'Fale como quer que o texto apareça. Toque de novo para parar.':'Use o microfone do teclado do celular ou digite sua resposta.'
+  $('disclosure').textContent=Speech?'Fale com calma, pode fazer pausas. Toque em “Terminei de falar” quando acabar.':'Use o microfone do teclado do celular ou digite sua resposta.'
   update()
  }
  $('title').focus({preventScroll:true})
@@ -132,7 +134,7 @@ $('back').onclick=()=>{
  if(editing){if(priorOriginal===undefined)originals.delete(i);else originals.set(i,priorOriginal);answers[i]=previous;editing=false;show(fields.length)}
  else show(i-1)
 }
-$('clear').onclick=()=>{if(confirm('Apagar todas as respostas desta aba?')){answers.fill('');resetInterview();designer.clear();previous=priorOriginal=null;originals.clear();checkedText.clear();$("suggestion").value="";$("warning").textContent="";editing=allowed=false;show(0)}}
+$('clear').onclick=()=>{if(confirm('Apagar todas as respostas e o rascunho salvo neste aparelho?')){answers.fill('');resetInterview();designer.clear();previous=priorOriginal=null;originals.clear();checkedText.clear();$("suggestion").value="";$("warning").textContent="";editing=allowed=false;show(0)}}
 $('listen').onclick=()=>{
  stop()
  const message=new SpeechSynthesisUtterance($('title').textContent+'. '+$('hint').textContent)
@@ -140,27 +142,27 @@ $('listen').onclick=()=>{
 }
 function speak(){closeProposal()
  stop()
- const r=new Speech()
- rec=r;r.lang='pt-BR';r.interimResults=false;r.continuous=false
+ const before=input.value,separator=i===3?'\n':' ',max=input.maxLength
+ let full=false
  input.readOnly=true
- $('mic').classList.add('on');$('label').textContent='Parar de ouvir'
- $('status').textContent='Ouvindo…'
- const fail=()=>{
-  if(rec!==r)return
-  stop()
-  $('status').textContent='Não consegui ouvir. Confira a permissão do microfone ou use o ditado do teclado.'
- }
- r.onerror=fail
- r.onresult=e=>{
-  if(rec!==r)return
-  const phrase=e.results[e.resultIndex][0].transcript.trim()
-  const value=[input.value.trim(),phrase].filter(Boolean).join(i===3?'\n':' ')
-  if(value.length>input.maxLength){$('status').textContent='A fala passou do limite. Tente uma frase menor.';return}
-  input.value=value;update()
-  $('status').textContent='Confira o texto antes de continuar.'
- }
- r.onend=()=>{if(rec===r){stop();if($('status').textContent==='Ouvindo…')$('status').textContent='Não ouvi uma resposta. Tente de novo.'}}
- try{r.start()}catch{fail()}
+ $('mic').classList.add('on');$('label').textContent='Terminei de falar'
+ $('status').textContent='Ouvindo… Pode fazer pausas.'
+ const r=startDictation({
+  onText(text){
+   if(rec!==r||full)return
+   const next=fitDictation(before,text,separator,max)
+   full=next.full
+   input.value=next.text;update()
+   $('status').textContent='Ouvindo… Pode fazer pausas.'
+   if(full)r.stop()
+  },
+  onEnd(reason,text){
+   if(rec&&rec!==r)return
+   stop()
+   $('status').textContent=dictationMessage(full?'limit':reason,text)||'Confira o texto antes de continuar.'
+  }
+ })
+ rec=r
 }
 $('mic').onclick=()=>{
  if(rec)return rec.stop()
