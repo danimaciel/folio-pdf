@@ -737,8 +737,8 @@ function openTask(){
  }[location.hash.slice(1)]
  for(const el of $('tasks').children)el.hidden=!!task&&el.id!==task[0]
  $('demo').hidden=!!task;$('demoCompare').hidden=!!task&&task[0]!=='pair'
- $('welcomeTitle').textContent=task?task[1]:'Conte sua história em voz alta.'
- $('welcomeText').textContent=task?task[2]:'E saia com seu currículo pronto. É uma pergunta por vez, falando ou escrevendo.'
+ $('welcomeTitle').textContent=task?task[1]:'Faça seu currículo em voz alta.'
+ $('welcomeText').textContent=task?task[2]:'É uma pergunta por vez, falando ou escrevendo. No fim, você baixa o PDF pronto.'
  $('allTasks').hidden=!task
  $('wave').style.display=task?'none':'';$('pitch').hidden=$('others').hidden=!!task
 }
