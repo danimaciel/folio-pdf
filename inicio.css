@@ -1,45 +1,42 @@
-#welcome{max-width:900px;margin:auto}
-#tasks{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-#tasks>*{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:23px;text-decoration:none;text-align:left;background:white;color:#60627a;border:1px solid #e0e1ed;border-radius:20px;font:400 16px/1.5 system-ui}
-#tasks>*:hover{border-color:#6754d7;box-shadow:0 6px 22px #31259512}
-#tasks i{background:#eeeaff;border-radius:13px;color:#6142cc;font:600 22px system-ui;padding:8px 14px}
-#tasks #pair i{background:#def4ec;color:#136351}
-#tasks #editHome i{background:#e4effe;color:#325d92}
-#tasks b{font-size:21px;margin:0}
-#tasks strong{margin-top:auto;font-size:15px;letter-spacing:0;color:#553ebd}
-#drop{padding:14px;background:none;border:1px dashed #b8b4cf;margin-top:18px;color:#54546c}
-#demoCompare{color:#5944cf;border:none;background:none}
+#drop{padding:14px;background:none;border:1px dashed #e6dcb8;margin-top:18px;color:#54527a}
+#demoCompare{color:#1c1a4a;border:none;background:none}
 #compare{background:white;padding:20px;border-radius:18px;margin-bottom:15px}
 #compare p{margin:10px 0}
 .selectors{display:flex;align-items:end;flex-wrap:wrap;gap:9px;margin:12px 0}
-.selectors label{flex:1;min-width:min(210px,100%);font-size:14px;color:#54546b}
-select{width:100%;display:block;padding:11px 5px;font:16px system-ui;border:1px solid #ddddeb;border-radius:10px;background:white;color:#26244b}
+.selectors label{flex:1;min-width:min(210px,100%);font-size:14px;color:#54527a}
+select{width:100%;display:block;padding:11px 5px;font:16px system-ui;border:1px solid #e6dcb8;border-radius:10px;background:white;color:#26244b}
 #changes,#thread{max-height:48vh;overflow:auto;overflow-wrap:anywhere}
 #changes article{margin:8px 0;padding:12px}
 #changes button{margin-top:6px;text-align:left;width:100%;overflow-wrap:anywhere}
 del{background:#ffe3e7;color:#7c2234}ins{background:#d6f7e6;color:#095838}
-#asked,.bubble{background:#eeeaff;padding:10px 15px;border-radius:14px;margin:12px 0 10px 10%;overflow-wrap:anywhere}
-#thread section{display:block;padding:8px;border-bottom:1px solid #e8e6f4;white-space:pre-wrap}
+#asked,.bubble{background:#fff3cf;padding:10px 15px;border-radius:14px;margin:12px 0 10px 10%;overflow-wrap:anywhere}
+#thread section{display:block;padding:8px;border-bottom:1px solid #e6dcb8;white-space:pre-wrap}
 #thread button{overflow-wrap:anywhere;text-align:left}
 #ask{margin-top:14px}
 #answer{max-height:44vh;overflow:auto}
 #assistant [hidden],#compare [hidden]{display:none}
-@media(max-width:620px){#tasks{grid-template-columns:1fr}#tasks>*{padding:16px;gap:5px}#tasks i{display:none}#welcome{padding-top:0}#modes button{font-size:14px;padding:8px}#assistant{padding:13px}}
-#tasks>[hidden],#welcome [hidden]{display:none}
-#tasks:has(>[hidden]){grid-template-columns:1fr}
-#allTasks{display:block;margin-top:16px;color:#5944cf;font-weight:600}
-#guides{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin:26px 0;padding-top:18px;border-top:1px solid #e0e1ed}
+#allTasks{display:block;margin-top:16px;color:#1c1a4a;font-weight:600}
+#guides{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin:26px 0;padding-top:18px;border-top:1px solid #e6dcb8}
 #guides b{width:100%;font-size:15px;margin:0}
-#guides a{color:#4b38b0;font-size:15px;padding:4px 0}
-#home{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;border-radius:12px}
-#home:focus-visible{outline:3px solid #927cf5;outline-offset:3px}
-#tasks #resume,#tasks #open{grid-column:1/-1}
-#tasks #resume{background:#5140be;border-color:#5140be;color:white;padding:28px;font-size:18px}
-#tasks #resume:hover{background:#4635ac}
-#tasks #resume b{color:white;font-size:28px;line-height:1.2}
-#tasks #resume strong{background:white;color:#4635ac;border-radius:12px;padding:12px 18px;margin-top:8px;font-size:17px}
-#tasks #open{background:none;padding:14px 23px;gap:3px;font-size:15px}
-#tasks #open b{font-size:17px}
-#tasks>*:focus-visible{outline:3px solid #927cf5;outline-offset:3px}
-@media(max-width:620px){#tasks #resume{padding:20px;font-size:17px}#tasks #resume b{font-size:25px}#tasks #resume strong{width:100%;text-align:center}#tasks #open{padding:12px 16px}}
-#support{font-size:15px;margin:0 0 20px}#support a{color:#4b38b0}
+#guides a{color:#1c1a4a;font-size:15px;padding:4px 0}
+#support{font-size:15px;margin:0 0 20px}#support a{color:#1c1a4a}
+#welcome{max-width:960px;margin:auto;padding-top:0;text-align:left}
+#welcome [hidden]{display:none}
+main:has(#welcome:not([hidden])){margin-top:0;width:min(960px,calc(100% - 40px))}
+#hero{margin-top:-1px;background:var(--sun);box-shadow:0 0 0 100vmax var(--sun);clip-path:inset(0 -100vmax);padding:16px 0 32px;margin-bottom:30px}
+#hero h1{font-size:clamp(43px,12vw,80px);line-height:.98}
+#hero p{font-size:20px;line-height:1.4;color:var(--soft);margin:16px 0 20px;max-width:30em}
+#wave{display:block;width:100%;margin-bottom:20px}
+.go{display:flex;align-items:center;justify-content:center;gap:12px;min-height:64px;border-radius:16px;font-weight:700;font-size:21px;text-decoration:none;padding:14px 26px}
+.go svg{width:24px}
+#hero #pitch p{font-size:16px;margin:12px 0 0;text-align:center}
+#others{font-size:26px;margin:0 0 4px}
+#tasks>*{display:block;position:relative;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:17px 44px 17px 0;font:400 17px/1.4 var(--body);color:var(--mute)}
+#tasks b{font-size:20px;color:var(--ink);margin:0 0 2px}
+#tasks>*::after{content:"→";position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:24px;color:var(--ink)}
+#tasks>*:hover{background:var(--pale);color:var(--soft)}
+#drop{text-align:center}
+#guides{justify-content:flex-start}#support{color:var(--mute)}
+@media(min-width:760px){#hero:has(#pitch:not([hidden])){display:grid;grid-template-columns:1.1fr 1fr;gap:4px 48px;padding:32px 0 60px}#wave{grid-column:2;grid-row:1/3;align-self:center;margin:0}#pitch .go{display:inline-flex}#hero #pitch p{text-align:left}}
+@media(max-width:620px){#modes button{font-size:14px;padding:8px}#assistant{padding:13px}#drop{display:none}#demo,#demoCompare{padding:8px 0;margin:4px 0;text-align:left;display:block}}
+@media(max-width:350px){.go{font-size:18px;padding:14px 12px}}

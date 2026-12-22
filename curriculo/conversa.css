@@ -1,0 +1,43 @@
+/* The interview as a conversation. */
+main{width:min(calc(100% - 32px),640px)}
+article{border:0;box-shadow:none;background:none;padding:0}
+progress{appearance:none;height:8px;border:0;border-radius:8px;overflow:hidden;background:var(--pale)}
+progress::-webkit-progress-bar{background:var(--pale)}progress::-webkit-progress-value{background:var(--ink);border-radius:8px}progress::-moz-progress-bar{background:var(--ink)}
+article h1{font-size:clamp(30px,8.500vw,42px);line-height:1.04}
+article>p{font-size:18px}
+textarea{font-size:18px;border-radius:14px}
+#mic,#dictate{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;margin:14px 0 6px;padding:6px;background:none;color:var(--ink);border:0;font-size:19px;font-weight:700}
+#mic[hidden],#dictate[hidden]{display:none}
+#mic svg,#dictate svg{box-sizing:border-box;width:86px;height:86px;padding:23px;border-radius:50%;background:var(--ink);color:#fff}
+#mic.on,#dictate.on{background:none;color:var(--live)}
+#mic.on svg,#dictate.on svg{background:var(--live)}
+@media(prefers-reduced-motion:no-preference){#mic.on svg,#dictate.on svg{animation:pulse 1.200s ease-in-out infinite alternate}}
+@keyframes pulse{to{box-shadow:0 0 0 14px #c9302c33}}
+/* From the third step on, the interview is the main path and the mic is secondary. */
+#aiBar{background:var(--pale);padding:18px;border-radius:18px;margin:14px 0}
+#aiBar #interview{width:100%;min-height:58px;font-size:19px;background:var(--ink);color:#fff;border:0}
+#aiBar details{margin-top:12px;font-size:16px}#aiBar summary{cursor:pointer;font-weight:700;padding:6px 0}
+#aiBar:not([hidden])~#mic{flex-direction:row;justify-content:center;font-size:17px;border:1.500px solid var(--ink);min-height:52px;border-radius:14px}
+#aiBar:not([hidden])~#mic svg{width:26px;height:26px;padding:0;background:none;color:inherit;animation:none}
+#discover{min-height:54px;font-size:17px}
+#talk{width:min(100%,620px);max-width:100%;border-radius:22px;padding:0 18px;background:var(--page);max-height:96dvh}
+#talk>.line{position:sticky;top:0;background:var(--sun);margin:0 -18px 14px;padding:10px 18px;z-index:1;flex-wrap:nowrap}
+#talk>.line b{color:var(--ink);font-size:16px}#talk #leave{background:none;border:0;text-decoration:underline;margin:0}
+#talk #history{background:none;padding:0;margin:0 0 12px;max-height:22vh;font-size:16px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;white-space:normal}
+#talk #history:empty{display:none}
+#history p{margin:0;background:#ffe9a8;color:var(--ink);border-radius:16px 16px 4px 16px;padding:9px 14px;max-width:88%}
+#ask{background:#fff;border:1px solid var(--line);border-radius:18px 18px 18px 4px;padding:16px 18px}
+#talk #ask h2{font-size:27px;line-height:1.08;margin:0}#ask p{margin:8px 0;font-size:17px;color:var(--mute)}
+#talk #readPrompt{background:none;border:0;padding:6px 0;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+#jobContext{font-size:15px;color:var(--mute)}
+#talk>*{flex:none}
+#jobPicker:has(option:only-child){display:none}
+#talkStatus{min-height:24px}
+#dock{position:sticky;bottom:0;background:var(--page);border-top:1px solid var(--line);margin:0 -18px;padding:4px 18px 12px;text-align:center}
+#dock nav{margin:6px 0 0;flex-wrap:nowrap}#dock nav button{flex:1;min-height:52px;border-radius:14px}
+#dock #talkHelp{margin:8px 0 0;font-size:15px}
+@media(max-width:620px){#talk{width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0}#talk[open]{display:flex;flex-direction:column}#dock{margin-top:auto}}
+/* Small phones: keep the answer in sight above the mic. */
+@media(max-height:720px){#dictate{flex-direction:row;justify-content:center;gap:14px;margin:4px 0 0}#dictate svg{width:60px;height:60px;padding:16px}#dock{padding-bottom:8px}#dock nav button{min-height:46px}#dock #talkHelp{font-size:13px;margin-top:5px}
+#talk #ask h2{font-size:22px}#ask{padding:12px 14px}#ask p{font-size:16px;margin:5px 0}#jobContext{display:none}#talk #history{max-height:48px;margin-bottom:8px}#talk>.line{padding:4px 18px;margin-bottom:8px}
+#talk:has(#dictate.on) :is(#history,#readPrompt,#instruction){display:none}}

@@ -209,7 +209,7 @@ function quiet(){
  window.speechSynthesis?.cancel()
  if(recording){const r=recording;recording=null;r.abort()}
  reply.readOnly=false
- $('dictate').textContent='Falar resposta'
+ $('dictateLabel').textContent='Toque para falar';$('dictate').classList.remove('on')
 }
 function resetInterview(){
  jobs=[];jobId=-1;oldDetails=0;details.clear();checklist();$("jobContext").textContent=""
@@ -239,7 +239,8 @@ function screen(title,hint,value=''){
  $('promptTitle').textContent=title
  $('instruction').textContent=hint
  $('talkStatus').textContent=''
- $('history').textContent=verbatim.join('\n')
+ $('history').replaceChildren(...verbatim.map(line=>{const p=document.createElement('p');p.textContent=line;return p}))
+ $('history').scrollTop=1e6
  $('readPrompt').hidden=!window.speechSynthesis||waiting
  $('dictate').hidden=!Speech||review||waiting
  $('submitReply').hidden=reply.hidden=waiting
@@ -279,7 +280,7 @@ function dictateAnswer(){
  const before=reply.value,max=input.maxLength
  let full=false
  reply.readOnly=true
- $('dictate').textContent='Terminei de falar'
+ $('dictateLabel').textContent='Terminei de falar';$('dictate').classList.add('on')
  $('talkStatus').textContent='Ouvindo… Pode fazer pausas.'
  const r=startDictation({
   onText(text){

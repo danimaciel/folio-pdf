@@ -5,12 +5,12 @@ body:has(#work:not([hidden])) header{padding:9px 2%}
 #layout{grid-template-columns:minmax(215px,18%) minmax(320px,1fr) minmax(365px,33%);gap:12px}
 #layout>*{height:calc(100dvh - 155px);min-height:490px;min-width:0;overflow:auto;scrollbar-width:thin;padding:15px;overflow-wrap:anywhere}
 #docsList button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;margin-bottom:7px}
-#docsList button.selected{background:#eeebff;color:#4831a8;border-color:#bfb7fa}
-#documents label{display:block;color:#626580;font-size:14px;margin-top:15px}
-#documents hr{border:none;border-top:1px solid #e4e4ee;margin:18px 0}
+#docsList button.selected{background:#fff3cf;color:#1c1a4a;border-color:#e6dcb8}
+#documents label{display:block;color:#54527a;font-size:14px;margin-top:15px}
+#documents hr{border:none;border-top:1px solid #e6dcb8;margin:18px 0}
 #list{max-height:none}
 #current{font-size:15px;margin:0 0 12px}
-#tools{margin:0 auto 12px;color:#47476a;font-size:14px}
+#tools{margin:0 auto 12px;color:#54527a;font-size:14px}
 #tools .row{margin:10px 0}
 #sheet{overflow:auto;max-height:calc(100dvh - 305px)}
 #sheet canvas{width:100%;display:block}
@@ -22,27 +22,27 @@ body:has(#work:not([hidden])) header{padding:9px 2%}
 #assistant #compare{padding:10px 0;border-top:1px solid #ddd;border-bottom:1px solid #ddd;margin-bottom:10px}
 #assistant #changes{max-height:none}
 #assistant.comparing:not(.withAI) #engineBox,#assistant.comparing:not(.withAI) #notice{display:none}
-#assistant #stats{font-size:17px;font-weight:600;color:#282943;margin:14px 0 8px}
-#looks{background:#f6f5ff;border-radius:12px;padding:12px;font-size:14px;color:#47476a}
+#assistant #stats{font-size:17px;font-weight:600;color:#1c1a4a;margin:14px 0 8px}
+#looks{background:#fff3cf;border-radius:12px;padding:12px;font-size:14px;color:#54527a}
 #looks div{display:flex;gap:10px;margin-top:10px}
 #assistant #looks button{flex:1;min-width:0;padding:8px;text-align:center;font-size:13px}
 #looks canvas{display:block;width:100%;max-height:240px;object-fit:contain;margin-bottom:6px;box-shadow:none}
-#changes article h3{font-size:16px;color:#282943;margin:0 0 8px}
-#assistant #changes button{font-weight:400;display:block;border-left-width:5px;line-height:1.5;color:#393855}
+#changes article h3{font-size:16px;color:#1c1a4a;margin:0 0 8px}
+#assistant #changes button{font-weight:400;display:block;border-left-width:5px;line-height:1.5;color:#1c1a4a}
 #assistant #changes button.gone{border-left-color:#d8566b}
 #assistant #changes button.came{border-left-color:#2f9e6c}
-#assistant #changes button.edited{border-left-color:#6046da}
-#changes small{all:unset;display:block;font-size:12px;font-weight:700;color:#5b5e78}
+#assistant #changes button.edited{border-left-color:#1c1a4a}
+#changes small{all:unset;display:block;font-size:12px;font-weight:700;color:#54527a}
 #changes .side{display:block;margin-top:5px}
 #changes .side b{font-size:15px;margin:0}
 #changes .alert{display:block;margin-top:6px;color:#863421;font-weight:600;font-size:13px}
 #assistant #same{font-size:14px;color:#427264}
 #answer ul{margin:4px 0 12px;padding-left:20px}
 #answer li{margin:3px 0;white-space:normal}
-#aiDiff{margin:14px 0 4px;font-size:14px;color:#514b75}
+#aiDiff{margin:14px 0 4px;font-size:14px;color:#54527a}
 #assistant #answer{max-height:none}
 #assistant #ask{background:white;padding:10px 0}
-#assistant .cite{color:#4634aa;background:#f1efff;overflow-wrap:anywhere;text-align:left;font-size:13px;margin:3px 2px;padding:6px}
+#assistant .cite{color:#1c1a4a;background:#fff3cf;overflow-wrap:anywhere;text-align:left;font-size:13px;margin:3px 2px;padding:6px}
 #assistant .analysisPart{padding:10px 0;border-bottom:1px solid #ddd}
 #assistant .analysisPart b{font-size:14px}
 #assistant #options{font-size:13px}
@@ -52,12 +52,12 @@ body:has(#work:not([hidden])) header{padding:9px 2%}
  #layout{display:block}
  #layout>*{display:none;height:auto;min-height:0;max-height:none}
  #layout>.shown{display:block}
- #mobile{display:flex;gap:4px;position:sticky;top:0;background:#f8f9fc;padding:6px 0;z-index:2}
+ #mobile{display:flex;gap:4px;position:sticky;top:0;background:#fffdf6;padding:6px 0;z-index:2}
  #mobile button{flex:1}
  #work nav{gap:5px}
  #work nav button{font-size:13px;padding:9px}
  #sheet{max-height:68dvh}
  main:has(#work:not([hidden])){width:95%}
 }
-.analysisPart details{font-size:14px;background:#f5f5fb;padding:9px;margin:10px 0;border-radius:10px;white-space:pre-wrap}
-.analysisPart .interpretation:before{content:"Interpretação da IA";display:block;color:#5944bf;font-size:13px;font-weight:700}
+.analysisPart details{font-size:14px;background:#fff3cf;padding:9px;margin:10px 0;border-radius:10px;white-space:pre-wrap}
+.analysisPart .interpretation:before{content:"Interpretação da IA";display:block;color:#1c1a4a;font-size:13px;font-weight:700}

@@ -1,0 +1,16 @@
+/* Brand: colors, letters and logo. Loaded last on every page. */
+/* The digits come from the system font: this one has a slashed zero, confusing in dates and phones. */
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:400;font-display:swap;src:url(fontes/atkinson-400.woff2);unicode-range:U+20-2F,U+3A-FF,U+131,U+152-153,U+2013-2014,U+2018-201E,U+2022,U+2026}
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:700;font-display:swap;src:url(fontes/atkinson-700.woff2);unicode-range:U+20-2F,U+3A-FF,U+131,U+152-153,U+2013-2014,U+2018-201E,U+2022,U+2026}
+@font-face{font-family:'Bricolage Grotesque';font-weight:800;font-display:swap;src:url(fontes/bricolage-800.woff2)}
+:root{--sun:#ffc62e;--ink:#1c1a4a;--soft:#3b3866;--mute:#54527a;--page:#fffdf6;--line:#e6dcb8;--pale:#fff3cf;--live:#c9302c;--title:'Bricolage Grotesque',system-ui,sans-serif;--body:'Atkinson Hyperlegible',system-ui,sans-serif}
+body{background:var(--page);color:var(--ink);font-family:var(--body)}
+body h1,body h2{font-family:var(--title);font-weight:800;letter-spacing:-.03em;text-wrap:balance;color:var(--ink)}
+body>header{background:var(--sun);border-bottom:0;padding:14px max(20px,calc(50% - 480px))}
+body>header a{color:var(--ink)}
+body>header a.brand{display:flex;align-items:center;gap:10px;font:800 25px/1 var(--title);letter-spacing:-.035em;text-decoration:none;color:var(--ink);border-radius:9px}
+.brand svg{width:38px;height:38px;display:block}
+body .primary,body .go{background:var(--ink);color:#fff}
+body .primary:hover,body .go:hover{background:#2e2b6b;color:#fff}
+body button:hover{border-color:var(--ink)}
+body :is(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--ink);outline-offset:3px}

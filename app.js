@@ -737,9 +737,10 @@ function openTask(){
  }[location.hash.slice(1)]
  for(const el of $('tasks').children)el.hidden=!!task&&el.id!==task[0]
  $('demo').hidden=!!task;$('demoCompare').hidden=!!task&&task[0]!=='pair'
- $('welcomeTitle').textContent=task?task[1]:'O que você quer fazer?'
- $('welcomeText').textContent=task?task[2]:'Escolha uma tarefa. Sem cadastro, direto no navegador.'
+ $('welcomeTitle').textContent=task?task[1]:'Conte sua história em voz alta.'
+ $('welcomeText').textContent=task?task[2]:'E saia com seu currículo pronto. É uma pergunta por vez, falando ou escrevendo.'
  $('allTasks').hidden=!task
+ $('wave').style.display=task?'none':'';$('pitch').hidden=$('others').hidden=!!task
 }
 window.addEventListener('hashchange',openTask)
 openTask()

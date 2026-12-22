@@ -17,7 +17,7 @@ function stop(){
  if(rec){const r=rec;rec=null;r.abort()}
  input.readOnly=false
  $('mic').classList.remove('on')
- $('label').textContent='Falar resposta'
+ $('label').textContent='Toque para falar'
 }
 const originals=new Map()
 let priorOriginal
@@ -103,7 +103,7 @@ function show(n){closeProposal()
  $("discover").hidden=i!==5
  $("interview").hidden=i<2
  $("jobPicker").hidden=i!==3
- $("interview").textContent=i===3?"Entrevistar sobre este trabalho":"Conversar sobre esta seção"
+ $("interview").textContent=i===3?"Entrevistar":"Conversar sobre esta seção"
  $("aiBar").hidden=i<2
  const review=i===fields.length
  if(review)window.saveDraft?.()
