@@ -10,11 +10,14 @@ const topics=[
 let jobs=[],jobId=-1,details=new Map(),oldDetails=0
 const splitJobs=()=>input.value.trim().split(/\n[ \t]*\n+/).map(s=>s.trim()).filter(Boolean)
 function refreshJobs(){
- const select=$('jobIndex'),prior=select.value
+ const select=$('jobIndex'),had=Array.from(select.options).some(o=>o.value==='all'),prior=select.value
  select.replaceChildren()
  splitJobs().forEach((s,n)=>select.add(new Option((n+1)+' · '+s.split('\n')[0].slice(0,80),String(n))))
+ // Workplaces told in a row still need role, dates and tasks: go through all of them.
+ const all=splitJobs().length>1&&fala.incomplete(input.value)
+ if(all)select.prepend(new Option('Completar todos os trabalhos','all'))
  select.add(new Option('+ Adicionar nova experiência','-1'))
- select.value=prior!=="-1"&&prior&&Array.from(select.options).some(o=>o.value===prior)?prior:(select.options[0].value)
+ select.value=all&&!had?'all':prior!=="-1"&&prior&&Array.from(select.options).some(o=>o.value===prior)?prior:(select.options[0].value)
 }
 function readDetails(block){
  const lines=[]
@@ -59,6 +62,38 @@ function combineJob(text){
 let verbatim=[]
 // Jobs named in one answer. Each one gets its own role, dates and tasks.
 let told=null
+// Each course of study, with its own status and school.
+let studied=null
+function studyQuestions(){
+ const q=[]
+ studied.list.forEach((x,n)=>{
+  if(!x.status)q.push(['Situação',x.label+': você terminou ou ainda está cursando?','Diga “terminei”, “estou cursando” ou “parei”.','study',n])
+  if(!x.where)q.push(['Instituição',x.label+': onde você estudou?',(n?'Se foi no mesmo lugar, diga “igual”. ':'')+'Se preferir, pule esta pergunta.','study',n])
+ })
+ return q
+}
+function answerStudy(value){
+ const [label,,,,n]=current,item=studied.list[n],s=plain(value).replace(/[.!]+$/,'')
+ verbatim.push(item.label+' · '+label+': '+value)
+ const more=fala.studies(value)
+ if(more){
+  // One answer may cover several courses. Put each fact in its own line.
+  for(const x of more.list){
+   const known=studied.list.find(y=>plain(y.label)===plain(x.label))
+   if(!known)studied.list.push(x)
+   else{known.status=x.status||known.status;known.where=x.where||known.where}
+  }
+  studied.extra.push(...more.extra)
+  queue=studyQuestions().filter(q=>q[4]>n||q[4]===n&&q[0]==='Instituição'&&label==='Situação')
+  return
+ }
+ if(label==='Situação'){
+  const state=fala.status(value)||(/^nao$/.test(s)?'não concluído':'')
+  if(!state)studied.extra.push(item.label+': '+value)
+  else if(/\b(tod[ao]s|tudo|ambos|os dois|as duas)\b/.test(s)){for(const x of studied.list)x.status=x.status||state;queue=queue.filter(q=>q[0]!=='Situação')}
+  else item.status=state
+ }else item.where=n&&/^(foi )?(no |na )?(igual|mesm[ao])( .{0,20})?$/.test(s)?studied.list[n-1].where:value.replace(/^(?:eu )?(?:(?:estudei|estudo|fiz|faço|foi)\s+)?(?:na |no |em )/i,'').replace(/[.]$/,'')
+}
 function jobQuestions(){
  const q=[]
  if(told.length>1)q.push(['Lugares','Você trabalhou em '+told.length+' lugares. Está certo?',told.map(j=>j.name?j.name+(j.role?' ('+j.role.toLowerCase()+')':''):j.role+' (falta o lugar)').join(', ')+'. Se estiver certo, toque em Responder. Se não, corrija a lista, um lugar por linha.','places'])
@@ -91,6 +126,16 @@ function answerJob(value){
  const field={Lugar:'name',Função:'role',Período:'period',Atividades:'tasks'}[label]
  if(n&&/^(foi |era |fazia )?(o |a )?(igual|mesm[ao]|mesma coisa|mesma funcao)( .{0,20})?$/.test(s)){job[field]=told[n-1][field];return}
  if(label==='Lugar')job.name=fala.places('trabalhei '+value)[0]?.name||fala.role(value)
+ // "de 2020 a 2021 como caixa": keep the other facts given in the same answer.
+ const also=/^(Função|Período)$/.test(label)&&fala.story('trabalhei na Empresa '+(label==='Função'?'como ':'')+value.replace(/^(?:eu )?(?:era|fui|trabalhei|como|de(?!\s*\d))\s+(?:como |de (?!\d))?/i,''))
+ const more=also&&also.length===1&&!also[0].unknown.length?also[0]:null
+ if(more&&label==='Função'&&more.role&&(more.period||more.tasks.length)){
+  job.role=more.role;job.period=job.period||more.period
+  if(!job.tasks.length)job.tasks=more.tasks
+  queue=queue.filter(q=>q[4]!==n||!job[{Função:'role',Período:'period',Atividades:'tasks'}[q[0]]]?.length)
+  return
+ }
+ if(more&&label==='Período'&&more.role&&!job.role)job.role=more.role
  if(label==='Função')job.role=fala.role(value)
  if(label==='Atividades')job.tasks=fala.tasks(value).lines
  if(label==='Período'){
@@ -149,7 +194,7 @@ function resetInterview(){
  jobs=[];jobId=-1;oldDetails=0;details.clear();checklist();$("jobContext").textContent=""
  quiet()
  if(waiting)shutDown('Redação interrompida. Você pode reativar a IA.')
- told=null;waiting=false;verbatim=[];story='';extras=[];queue=[];current=null
+ told=null;studied=null;waiting=false;verbatim=[];story='';extras=[];queue=[];current=null
  reply.value='';$('history').textContent='';$('agree').checked=false
 }
 function exitTalk(){resetInterview();talk.close()}
@@ -195,6 +240,11 @@ $('interview').onclick=()=>{
  let initial=input.value
  if(i===3){
   jobs=splitJobs()
+  if($('jobIndex').value==='all'){
+   told=fala.incomplete(input.value);jobs=[];story=input.value
+   queue=perJob();advance()
+   return
+  }
   jobId=Number($("jobIndex").value)
   initial=jobId<0?'':readDetails(jobs[jobId])
   oldDetails=details.size
@@ -245,6 +295,7 @@ function gaps(){
   if(!/\b(fazia|cuidei|vendia|organizava|atendia|preparava|ajudava|responsavel|indexacao|entregava)\b/.test(s))q.push(['Atividades','Que tarefas você realizava no dia a dia?','Cite só atividades que realmente fez.'])
  }
  if(i===3)q.push(...topics.map(t=>[...t,"detail"]))
+ if(i===4&&!fala.education(story)&&(studied=fala.studies(story)))return studyQuestions()
  if(i===4){
   if(/\b(supletivo|eja|encceja)\b/.test(s)&&!/\b(medio|fundamental)\b/.test(s))q.push(['Nível','Foi do ensino fundamental ou do ensino médio?','Se não souber, pode pular.','level'])
   if(!/\b(conclui|concluido|completo|cursando|andamento|incompleto|terminei|formad[ao])\b/.test(s))q.push(['Situação','Você terminou os estudos ou ainda está cursando?','Se citou vários cursos, indique a situação de cada um.'])
@@ -264,7 +315,7 @@ function advance(){
  }
  phase='writing'
  // Keep follow-up details separate so the model cannot attach dates to the wrong employer.
- if(!modelReady||told||fala.draft(story,i)||new TextEncoder().encode(story).length>2100)return preview('')
+ if(!modelReady||told||studied||fala.draft(story,i)||new TextEncoder().encode(story).length>2100)return preview('')
  waiting=true
  screen('Organizando seu relato…','Processamento local. Você pode cancelar sem mudar o currículo.')
  writer.postMessage({section:fields[i][0],text:story})
@@ -311,6 +362,7 @@ $('submitReply').onclick=()=>{
  else if(!/^(pular|pule|nao sei|nao lembro|nao|sim|prefiro nao responder)[.!]?$/i.test(plain(value))||current[0]==='Situação'&&/^(sim|nao)[.!]?$/i.test(plain(value))){
   verbatim.push(current[0]+': '+value)
   if(current[3]==='job'){verbatim.pop();answerJob(value)}
+  else if(current[3]==='study'){verbatim.pop();answerStudy(value)}
   else if(current[3]==='replace')story=value
   else if(current[3]==='level'){const level=plain(value).match(/medio|fundamental/);if(level)story+=' do ensino '+level[0].replace('medio','médio')}
   else if(current[0]==='Situação'&&fala.education(story)&&fala.status(value))story+=' '+{concluído:'terminei',incompleto:'incompleto','em andamento':'cursando'}[fala.status(value)]
@@ -357,7 +409,7 @@ function detail(label,value){
 function preview(generated){
  waiting=false;phase='review'
  const sensitive=/\b(nao|nem|nunca|so|apenas|nada|ainda|sem|ajudava|ajudei|auxiliava|cursando|incompleto|pretendo|quero|gostaria|talvez|quase|as vezes|aprendendo|desisti|parei|tranquei|interrompi)\b/.test(plain(story))
- const neat=told?{draft:fala.compose(told),warnings:told.some(j=>j.unknown?.length)?['Confira os trechos que mantive como você falou.']:[]}:i>=3?fala.draft(story,i):null
+ const neat=told?{draft:fala.compose(told),warnings:told.some(j=>j.unknown?.length)?['Confira os trechos que mantive como você falou.']:[]}:studied?{draft:fala.composeStudies(studied),warnings:studied.extra.length?['Confira os trechos que mantive como você falou.']:[]}:i>=3?fala.draft(story,i):null
  const base=neat||(i>=3&&!sensitive?reviewSpeech(story,i):null)
  const safe=!sensitive&&generated&&supported(story,generated)&&!base?.warnings?.length
  const target=i===2&&fala.goal(story)

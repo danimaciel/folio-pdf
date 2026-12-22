@@ -51,6 +51,17 @@ $('suggest').onclick=()=>{
  if(rec){rec.stop();return}
  propose()
 }
+// A workplace alone says little. Offer the questions once before moving on.
+let askedJobs=''
+function askJobs(){
+ const list=i===3&&fala.incomplete(input.value)
+ if(!list||askedJobs===input.value)return false
+ askedJobs=input.value
+ $('jobIndex').value=list.length>1?'all':'0'
+ $('status').textContent='Falta dizer o que você fazia e quando em: '+list.filter(j=>!j.role||!j.period||!j.tasks.length).map(j=>j.name||j.role).join(', ')+'. Toque em Entrevistar, acima, ou em Continuar para deixar assim.'
+ $('interview').scrollIntoView({block:'center'})
+ return true
+}
 $('apply').onclick=()=>{
  const draft=$('suggestion').value.trim()
  if(!draft||draft.length>input.maxLength){$('warning').textContent='Confira se há texto e respeite o limite de '+input.maxLength+' caracteres.';return}
@@ -59,6 +70,7 @@ $('apply').onclick=()=>{
  checkedText.set(i,draft)
  update()
  $('status').textContent='Texto atualizado. Confira antes de continuar.'
+ askJobs()
 }
 $('keep').onclick=()=>{checkedText.set(i,input.value);closeProposal();input.focus()}
 $('undo').onclick=()=>{
@@ -192,6 +204,7 @@ $('next').onclick=async()=>{
   }
   if(i<2&&!answers[i].trim()){$('status').textContent='Preencha este campo para continuar.';input.focus();return}
   if(i>=3&&input.value.trim()&&checkedText.get(i)!==input.value&&propose(true))return
+  if(i===3&&askJobs())return
   const n=editing?fields.length:i+1
   editing=false;show(n);return
  }

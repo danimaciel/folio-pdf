@@ -21,7 +21,7 @@ const fala=(()=>{
  }
 
  // ---- Tasks and skills
- const nouns={digitar:'Digitação',preparar:'Preparo',organizar:'Organização',arrumar:'Organização',vender:'Venda',limpar:'Limpeza',varrer:'Limpeza',lavar:'Lavagem',cuidar:'Cuidado',entregar:'Entrega',dirigir:'Condução',carregar:'Carregamento',descarregar:'Descarga',montar:'Montagem',consertar:'Conserto',pintar:'Pintura',costurar:'Costura',plantar:'Plantio',colher:'Colheita',capinar:'Capina',ensinar:'Ensino',cobrar:'Cobrança',receber:'Recebimento',pagar:'Pagamento',conferir:'Conferência',separar:'Separação',embalar:'Embalagem',agendar:'Agendamento',marcar:'Agendamento',controlar:'Controle',anotar:'Registro',registrar:'Registro',preencher:'Preenchimento',operar:'Operação',comprar:'Compra',editar:'Edição',criar:'Criação',cadastrar:'Cadastro',instalar:'Instalação',divulgar:'Divulgação',negociar:'Negociação',emitir:'Emissão',abastecer:'Abastecimento',supervisionar:'Supervisão',treinar:'Treinamento',coordenar:'Coordenação',assentar:'Assentamento',atender:'Atendimento',cozinhar:'Preparo de refeições',passar:'Passadoria',repor:'Reposição',fazer:'',realizar:'',ajudar:'Apoio',auxiliar:'Apoio',mexer:'',servir:'',buscar:'',levar:'',responder:'',trabalhar:''}
+ const nouns={digitar:'Digitação',preparar:'Preparo',organizar:'Organização',arrumar:'Organização',vender:'Venda',limpar:'Limpeza',varrer:'Limpeza',lavar:'Lavagem',cuidar:'Cuidado',entregar:'Entrega',dirigir:'Condução',carregar:'Carregamento',descarregar:'Descarga',montar:'Montagem',consertar:'Conserto',pintar:'Pintura',costurar:'Costura',plantar:'Plantio',colher:'Colheita',capinar:'Capina',ensinar:'Ensino',cobrar:'Cobrança',receber:'Recebimento',pagar:'Pagamento',conferir:'Conferência',separar:'Separação',embalar:'Embalagem',agendar:'Agendamento',marcar:'Agendamento',controlar:'Controle',anotar:'Registro',registrar:'Registro',preencher:'Preenchimento',operar:'Operação',comprar:'Compra',editar:'Edição',criar:'Criação',cadastrar:'Cadastro',instalar:'Instalação',divulgar:'Divulgação',negociar:'Negociação',emitir:'Emissão',abastecer:'Abastecimento',supervisionar:'Supervisão',treinar:'Treinamento',coordenar:'Coordenação',assentar:'Assentamento',atender:'Atendimento',cozinhar:'Preparo de refeições',passar:'Passadoria',repor:'Reposição',fazer:'',realizar:'',ajudar:'Apoio',auxiliar:'Apoio',mexer:'',servir:'',buscar:'',levar:'',responder:'',trabalhar:'',tirar:''}
  const forms=new Map()
  for(const inf of Object.keys(nouns)){
   const root=inf.slice(0,-2),add=f=>forms.set(f,inf)
@@ -59,7 +59,11 @@ const fala=(()=>{
    }
    result.push(list.slice(start).join(' '))
   }
-  return result.map(s=>s.replace(/\s+e$/i,'').trim()).filter(Boolean)
+  // "tirar sangue a casa": a verb was not heard. Keep the loose piece apart.
+  return result.flatMap(s=>{
+   const m=s.match(/^((?:\S+\s+){1,2}?\S+)\s+((?:a|o|as|os)\s+(?!noite|tarde|domic)\S+)$/i)
+   return m&&infinitive(norm(words(s)[0]))&&!/\s(?:e|a|o|as|os|de|da|do|com|em|na|no|para)$/i.test(m[1])?[m[1],m[2]]:[s]
+  }).map(s=>s.replace(/\s+e$/i,'').trim()).filter(Boolean)
  }
  const people=/^(clientes?|pessoas?|publico|fregues(?:es)?|consumidor(?:es)?|pacientes?|alunos?)$/
  function objectOf(list){
@@ -99,6 +103,7 @@ const fala=(()=>{
   if(verb==='atender'){
    if(/^(telefone|telefonemas|ligacoes|telefonicos?)$/.test(bare))return 'Atendimento telefônico'
    if(/^(pessoas|publico|gente)$/.test(bare)||!bare)return 'Atendimento ao público'
+   if(/^(cliente|paciente|aluno)$/.test(bare))return 'Atendimento a '+bare+'s'
    if(people.test(bare.split(' ')[0]))return 'Atendimento a '+rest.slice(rest.length-words(bare).length).join(' ')
    return /^(na|no|nas|nos|em) /.test(obj)?'Atendimento '+rest.join(' '):null
   }
@@ -107,6 +112,7 @@ const fala=(()=>{
    const text=rest.slice(rest.length-words(bare).length).join(' ')
    return action.test(bare.split(' ')[0])?cap(text):verb==='fazer'?'Produção de '+text:null
   }
+  if(verb==='tirar')return /^sangue$/.test(bare)?'Coleta de sangue':null
   if(verb==='mexer')return /^(no|na|com|em) (o )?(computador|excel|word|internet|planilhas?)/.test(obj)?'Uso de '+rest.slice(1).join(' ').replace(/^o /,''):/^(no|com|com o) caixa$/.test(obj)?'Operação de caixa':null
   if(verb==='passar')return /^roupas?$/.test(bare)?'Passadoria de roupas':null
   if(verb==='marcar')return /^(consultas?|horarios?|reunioes|visitas?|exames?)/.test(bare)?'Agendamento'+objectOf(rest):null
@@ -257,6 +263,11 @@ const fala=(()=>{
   const when=lines.find(s=>/^Período: /.test(s))
   return {name:cut<0?head:head.slice(cut+3),role:cut<0?'':head.slice(0,cut),period:when?when.slice(9):'',tasks:lines.filter(s=>s!==when),unknown:[]}
  }
+ // Jobs written as blocks that still miss the role, dates or tasks.
+ function incomplete(text){
+  const blocks=text.trim().split(/\n\s*\n/).map(b=>parse(b))
+  return blocks.every(Boolean)&&blocks.some(j=>!j.role||!j.period||!j.tasks.length)?blocks:null
+ }
  const structured=text=>/^Período: /m.test(text)||/^[^\n•]+ · [^\n]+/.test(text.trim())
 
  // ---- Other sections
@@ -276,7 +287,9 @@ const fala=(()=>{
   if(!found.length)return text.trim()
   const filler=/^(?:(?:olha|bom|então|e|o|a|é|meu|meus|minha|por|pelo|no|ou|também|pode|podem|falar comigo|comigo|chamar|ligar|telefone|celular|número|whatsapp|zap|e-mail|email|contato|moro|em|de|cidade)(?=[\s:,.]|$)[\s:,.]*)+/i
   for(const part of s.split(/[|\n]/)){
-   const rest=part.trim().replace(filler,'').replace(/(?:[\s,]+(?:e|o|meu|é|ou|telefone|celular|e-mail|email|whatsapp|número))+$/i,'').replace(/^[\s,.:]+|[\s,.:]+$/g,'')
+   const extra=/^(me|podem?|contatar|contato|entrar|em|pelo|por|no|na|chama|chamar|liga|ligar|falar|fala|comigo|e|o|a|é|ou|meu|minha|esse|número|numero|telefone|celular|whatsapp|zap|email|e-mail|só|aqui|está|tá)[,.:]?$/i
+   if(words(part).every(w=>extra.test(w)))continue
+   const rest=part.trim().replace(/^(?:(?:podem?\s+)?(?:me\s+)?(?:contatar|chamar|ligar|chama|liga)\s+)/i,'').replace(filler,'').replace(/(?:[\s,]+(?:e|o|meu|é|ou|telefone|celular|e-mail|email|whatsapp|número))+$/i,'').replace(/^[\s,.:]+|[\s,.:]+$/g,'')
    if(rest)found.push(cap(rest))
   }
   return found.join('\n')
@@ -323,26 +336,76 @@ const fala=(()=>{
   if(/\b(terminei|conclui|concluido|completei|complet[ao]|me formei|formad[ao]|sim)\b/.test(s))return 'concluído'
   return ''
  }
+ // Each course of study said in one breath: "fiz fundamental e médio e estou fazendo
+ // técnico em enfermagem". Words that do not fit are returned in extra, never dropped.
+ const degree=/\b(?:(?:ensino )?fundamental e (?:o )?(?:ensino )?medio|ensino fundamental|ensino medio|(?<=\b(?:o|no|estudei|fiz|terminei) )(?:fundamental|medio)|primeiro grau|segundo grau|(?:curso )?tecnico(?= (?:de|em)\b)|faculdade(?= (?:de|em)\b)|pos[- ]graduacao|graduacao|bacharelado|licenciatura|tecnologo|especializacao|mestrado|doutorado|mba|supletivo d[oe] (?:ensino )?(?:medio|fundamental)|supletivo|eja|encceja|magisterio)\b/g
+ const labels={'ensino fundamental':'Ensino fundamental',fundamental:'Ensino fundamental','primeiro grau':'Ensino fundamental','ensino medio':'Ensino médio',medio:'Ensino médio','segundo grau':'Ensino médio',tecnico:'Técnico','curso tecnico':'Técnico',mba:'MBA',eja:'EJA'}
+ const join='e|eu|já|ja|também|depois|agora|aí|fiz|faço|fazendo|estou|tô|to|terminei|concluí|conclui|completei|cursando|comecei|tenho|estudei|no|na|o|a|um|uma|curso'
+ const next='(?:eu|estou|tô|terminei|fiz|parei|ainda|não|depois|já|conclu|completei|faço|agora|hoje|estudei|também)'
+ const ends='\\s(?:e\\s+(?='+next+')|na\\s|no\\s|pela\\s|pelo\\s|a\\s|o\\s|mas\\s|que\\s|eu\\s|incomplet|complet|conclu|cursando|em andamento|em\\s+(?=(?:19|20)\\d\\d)|terminei|parei|desisti|tranquei|ainda|não|estou|estudei|falta)|[,.;]'
+ function studies(text){
+  const s=clean(text.normalize('NFC')).replace(/[.]$/,''),key=norm(s)
+  if(/\b(nunca|queria|quero|pretendo|gostaria|sonho|nao (?!terminei|conclui|completei)[a-z]+)\b/.test(key))return null
+  const marks=[...key.matchAll(degree)]
+  if(!marks.length||key.length!==s.length)return null
+  const starts=marks.map(m=>{
+   let at=m.index
+   for(;;){
+    const back=s.slice(0,at).match(new RegExp('(?:^|\\s)('+join+')\\s+$','i'))
+    if(!back)return at
+    at-=back[0].trimStart().length
+    if(/^e$/i.test(back[1]))return at
+   }
+  })
+  const extra=[],list=marks.map((m,n)=>{
+   const lead=s.slice(starts[n],m.index),kind=m[0]
+   let rest=s.slice(m.index+kind.length,starts[n+1]??s.length)
+   let label=/ e /.test(kind)?'Ensino fundamental e médio':/^supletivo d/.test(kind)?'Supletivo do ensino '+(/medio/.test(kind)?'médio':'fundamental'):labels[kind]||cap(s.slice(m.index,m.index+kind.length).toLowerCase())
+   const about=rest.match(new RegExp('^\\s+(de|do|em)\\s+(?!(?:19|20)\\d\\d)(.+?)(?='+ends+'|$)','i'))
+   if(about){label+=' '+(label==='Técnico'?'em':about[1].toLowerCase())+' '+about[2].trim();rest=rest.slice(about[0].length)}
+   let where=''
+   rest=rest.replace(new RegExp('(?:^|\\s)(?:[Nn]a|[Nn]o|[Pp]ela|[Pp]elo)\\s+((?:escola|colégio|instituto|faculdade|universidade|[A-ZÀ-Ú]).*?)(?=\\s(?:e\\s+'+next+'|mas\\s|que\\s|eu\\s|incomplet|complet|conclu|cursando|terminei|parei|ainda|não|estou|faculdade d)|\\s(?:a|o)\\s|[,;]|$)'),(_,w)=>{where=w.trim();return ' '})
+   let state=status(lead+' '+rest)
+   if(state==='concluído')rest=rest.replace(/\s*\bem\s+((?:19|20)\d\d)\b/i,(_,y)=>{state+=' em '+y;return ' '})
+   const loose=rest.replace(/\b(?:em andamento|não\s+(?:terminei|concluí|conclui|completei)|incomplet[ao]s?|complet[ao]s?|conclu[ií]d[ao]s?|desisti|tranquei|parei|ainda|terminando)(?=\s|$|[,.;])/gi,' ').replace(new RegExp('(^|[\\s,.;])(?:(?:'+join+'|de|em|mas|só que)(?=[\\s,.;]|$)[\\s,.;]*)+','gi'),'$1').replace(/^[\s,.;]+|[\s,.;]+$/g,'')
+   if(loose)extra.push(cap(rest.trim().replace(/^[\s,.;]+/,'')))
+   return {label,status:state,where}
+  })
+  const before=s.slice(0,starts[0]).replace(/[\s,]+$/,'')
+  if(before&&!new RegExp('^(?:(?:'+join+'|bom|olha|então)\\s*)+$','i').test(before))extra.unshift(education(before)||cap(before))
+  return {list,extra}
+ }
+ function composeStudies({list,extra}){
+  const lines=[...list.map(x=>[x.label,x.status,x.where].filter(Boolean).join(', ')),...extra]
+  return lines.length>1?lines.map(x=>'• '+x).join('\n'):lines[0]
+ }
  function education(text){
   const s=clean(text).replace(/[.]$/,'')
+  if(/fundamental e (?:o )?(?:ensino )?medio/.test(norm(s)))return null
   const m=norm(s).match(/\b(supletivo|eja|encceja|ensino medio|ensino fundamental|segundo grau|primeiro grau|magisterio|(?:primeira|segunda|terceira|quarta|quinta|sexta|setima|oitava|nona|[1-9][ªa]?) serie|(?:primeiro|segundo|terceiro|quarto|quinto|sexto|setimo|oitavo|nono|[1-9][ºo]?) ano)\b/g)
   if(!m||m.length>2||words(s).length>16||/\b(faculdade|graduacao|tecnico|mestrado|doutorado|superior|bacharelado|licenciatura)\b/.test(norm(s)))return null
   const names={supletivo:'Supletivo',eja:'EJA',encceja:'Encceja','ensino medio':'Ensino médio','ensino fundamental':'Ensino fundamental','segundo grau':'Ensino médio','primeiro grau':'Ensino fundamental',magisterio:'Magistério'}
   const level=m.map(k=>names[k]).filter(Boolean),step=m.find(k=>!names[k])
-  const where=s.match(/\s((?:na|no)\s+(?:escola|colégio|instituto|[A-ZÀ-Ú]).*)$/)
+  const where=s.match(/\s((?:na|no)\s+(?:escola|colégio|instituto|[A-ZÀ-Ú]).*?)(?=\s(?:o|a|e|mas)\s|$)/)
   const st=status(s)
   let line=/^(Supletivo|EJA)/.test(level[0]||'')&&level[1]?level[0]+' do '+level[1].toLowerCase():level.join(', ')
   if(step){
    const spoken=s.match(/(\S+)\s+(série|serie|ano)\b/i)
    line=(line?line+', ':'')+'até '+(/ano/i.test(spoken[2])?'o ':'a ')+spoken[1].toLowerCase()+' '+(/ano/i.test(spoken[2])?'ano':'série')
   }
-  return cap(line)+(st?', '+st:'')+(where?', '+where[1].replace(/^(?:na|no)\s+/i,''):'')
+  const out=cap(line)+(st?', '+st:'')+(where?', '+where[1].replace(/^(?:na|no)\s+/i,''):'')
+  // Never drop a fact in silence: when a word has no place here, let studies() keep it.
+  const used=new Set(norm(out).match(/[a-z0-9]+/g))
+  const loose=norm(s).match(/[a-z0-9]+/g).filter(w=>!used.has(w)&&!/^(e|eu|o|a|os|as|na|no|do|da|de|em|um|uma|ja|so|ate|la|foi|fui|bom|olha|entao|depois|tambem|com|pelo|pela|estudei|estudo|estudando|estou|fiz|faco|fazendo|tenho|tive|ensino|grau|primeiro|segundo|parei|desisti|tranquei|larguei|nao|terminei|terminando|conclui|completei|formei|formad[ao]|me|complet[ao]|incomplet[ao]|cursando|andamento|ainda|serie|ano|curso|sim)$/.test(w))
+  return loose.length?null:out
  }
- const heads='atendimento|informatica|computacao|excel|word|planilhas?|ingles|espanhol|libras|culinaria|confeitaria|panificacao|salgados|bolos|costura|corte e costura|manicure|unhas?|maquiagem|depilacao|barbearia|cabelos?|eletrica|hidraulica|mecanica|solda|seguranca|vigilante|primeiros socorros|cuidador(?:a)?|enfermagem|administracao|logistica|vendas|telemarketing|recepcao|recepcionista|marketing|fotografia|design|empilhadeira|direcao|empreendedorismo|jardinagem|pintura|artesanato|python|power bi|tableau|sql'
+ const heads='atendimento|informatica|computacao|excel|word|planilhas?|ingles|espanhol|libras|culinaria|confeitaria|panificacao|salgados|bolos|costura|corte e costura|manicure|unhas?|maquiagem|depilacao|barbearia|cabelos?|eletrica|hidraulica|mecanica|solda|seguranca|vigilante|primeiros socorros|cuidador(?:a)?|enfermagem|administracao|logistica|vendas|telemarketing|recepcao|estetica|hotelaria|barbeiro|cabeleireir[oa]|gastronomia|garcom|farmacia|radiologia|contabilidade|recursos humanos|departamento pessoal|robotica|programacao|eletricista|recepcionista|marketing|fotografia|design|empilhadeira|direcao|empreendedorismo|jardinagem|pintura|artesanato|python|power bi|tableau|sql'
  function courses(text){
   const s=clean(text)
-  if(/\b(nao|nunca)\b/.test(norm(s))||!/\b(curso|cursos|fiz|aprendi)\b/i.test(s))return null
-  const body=s.replace(/\b(?:e\s+)?(?:(?:eu\s+)?(?:também\s+)?(?:já\s+)?fiz\s+(?:também\s+)?(?:(?:um|uns|o|os|alguns)\s+)?(?:cursos?\s*)?|(?:um\s+|o\s+)?cursos?\s+)(?:(?:de|em|a|o|para)\s+)?/gi,'\n')
+  const pieces=s.split(/\s*[,;]\s*|\s+e\s+/i),known=x=>new RegExp('^(?:'+heads+')\\b').test(norm(x))||isRole(x)
+  if(/\b(nao|nunca)\b/.test(norm(s))||!/\b(curso|cursos|fiz|aprendi)\b/i.test(s)&&!(pieces.length>1&&pieces.every(known)))return null
+  const plural=/\bcursos\b/i.test(s),pair=/^(corte e costura|hotelaria e turismo|saude e seguranca|higiene e seguranca|unhas? e cabelos?|cama e mesa|carga e descarga|compra e venda|portaria e )/
+  const body=s.replace(/\s+e\s+(?:um|uma|outr[oa])\s+(?:curso\s+)?(?:de|em)\s+/gi,'\n').replace(/\b(?:e\s+)?(?:(?:eu\s+)?(?:também\s+)?(?:já\s+)?fiz\s+(?:também\s+)?(?:(?:um|uns|o|os|alguns)\s+)?(?:cursos?\s*)?|(?:um\s+|o\s+)?cursos?\s+)(?:(?:de|em|a|o|para)\s+)?/gi,'\n')
   const out=[]
   for(const part of body.split(/[\n,;]+|\.\s+/)){
    let list=words(part.replace(/[.]$/,'')),start=0
@@ -355,7 +418,8 @@ const fala=(()=>{
     const starts=new RegExp('^(?:'+heads+')\\b').test(after)||typeof vocabulary!=='undefined'&&[...vocabulary.roles.keys()].some(r=>after===r||after.startsWith(r+' '))
     const role=typeof vocabulary!=='undefined'&&vocabulary.roles.has(before)
     // "de" joins words ("atendimento de vendas") unless a full course came before it.
-    if(starts&&!(before==='corte'&&w==='e')&&(w!=='de'||role||new RegExp('^(?:'+heads+')$').test(before)&&!/^(atendimento|vendas|seguranca|administracao|cuidador|cuidadora)$/.test(before))){
+    if(pair.test(norm(list.slice(start).join(' '))))continue
+    if((starts||w==='e'&&(plural||isRole(before)))&&(w!=='de'||role||new RegExp('^(?:'+heads+')$').test(before)&&!/^(atendimento|vendas|seguranca|administracao|cuidador|cuidadora)$/.test(before))){
      out.push(list.slice(start,n).join(' '));start=to;n=to
     }
    }
@@ -377,17 +441,32 @@ const fala=(()=>{
    }
   }
   if(!result&&(field===3||field===5)){
-   const work=tasks(text)
+   // "Sem organizar" at the start of a list of skills is a misheard "sei organizar".
+   const first=text.match(/^\s*(?:eu\s+)?sem\s+(\S+)/i),misheard=field===5&&first&&infinitive(norm(first[1]))
+   if(misheard)warnings.push('Ouvi “sem '+first[1]+'” e entendi “sei '+first[1]+'”. Confira.')
+   const work=tasks(misheard?text.replace(/\bsem\b/i,'sei'):text)
    if(work.unknown.length<work.lines.length){
     result=work.lines.map(s=>'• '+s).join('\n')
     if(work.unknown.length)warnings.push('Confira o que mantive como você falou: “'+work.unknown.join('”, “').slice(0,160)+'”.')
    }
   }
-  if(field===4)result=education(text)
-  if(field===6&&!/\btabl[oô]\b/i.test(text)){const list=courses(text);if(list)result=list.map(s=>'• '+s).join('\n')}
+  if(field===4){
+   result=education(text)
+   const all=result?null:studies(text)
+   if(all){
+    result=composeStudies(all)
+    if(all.list.some(x=>!x.status))warnings.push('Diga se terminou ou ainda está cursando.')
+    if(all.extra.length)warnings.push('Confira o que mantive como você falou: “'+all.extra.join('”, “').slice(0,160)+'”.')
+   }
+  }
+  if(field===6&&!/\btabl[oô]\b/i.test(text)){const list=courses(text);if(list){
+   result=list.map(s=>'• '+s).join('\n')
+   const both=list.find(x=>/\se\s/.test(x)&&!/corte e costura/i.test(x))
+   if(both)warnings.push('Se “'+both+'” são dois cursos, coloque um em cada linha.')
+  }}
   if(!result)return null
   const same=s=>norm(s).replace(/[•\s]+/g,' ').trim()
   return same(result)===same(text)&&!warnings.length?null:{draft:result,warnings,auto:true}
  }
- return {draft,story,parse,clean,tasks,places,period,splitPeriods,role:cleanRole,compose,structured,name,contact,shortPhone,goal,goals,status,education,courses,norm}
+ return {draft,story,parse,clean,tasks,places,period,splitPeriods,role:cleanRole,compose,structured,name,contact,shortPhone,goal,goals,status,education,studies,composeStudies,courses,incomplete,norm}
 })()
