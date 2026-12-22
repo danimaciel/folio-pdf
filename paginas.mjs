@@ -87,6 +87,7 @@ for(const p of pages){
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${p.title}</title>
 <meta name="description" content="${attr(p.description)}">
+<link rel="icon" href="../icone.svg" type="image/svg+xml"><link rel="icon" href="../icone-96.png" sizes="96x96" type="image/png"><link rel="apple-touch-icon" href="../icone-180.png">
 <link rel="canonical" href="${url}">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Fólio">
 <meta property="og:title" content="${attr(p.h1)}"><meta property="og:description" content="${attr(p.description)}"><meta property="og:url" content="${url}">

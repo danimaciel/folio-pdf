@@ -743,3 +743,5 @@ function openTask(){
 }
 window.addEventListener('hashchange',openTask)
 openTask()
+// Going home closes the open documents, so ask first.
+$('home').onclick=e=>{if(pages.length&&!confirm('Voltar ao início? Os documentos abertos serão fechados.'))e.preventDefault()}
