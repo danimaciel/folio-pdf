@@ -61,7 +61,7 @@ let verbatim=[]
 let told=null
 function jobQuestions(){
  const q=[]
- if(told.length>1)q.push(['Lugares','Você trabalhou em '+told.length+' lugares. Está certo?',told.map(j=>j.name).join(', ')+'. Se estiver certo, toque em Responder. Se não, corrija a lista, um lugar por linha.','places'])
+ if(told.length>1)q.push(['Lugares','Você trabalhou em '+told.length+' lugares. Está certo?',told.map(j=>j.name?j.name+(j.role?' ('+j.role.toLowerCase()+')':''):j.role+' (falta o lugar)').join(', ')+'. Se estiver certo, toque em Responder. Se não, corrija a lista, um lugar por linha.','places'])
  return q.concat(perJob())
 }
 function perJob(){
@@ -69,6 +69,7 @@ function perJob(){
  told.forEach((job,n)=>{
   const same=n?' Se foi igual ao anterior, diga “igual”.':''
   const at=(job.name||job.role)+': '
+  if(!job.name)q.push(['Lugar',at+'onde você fez esse trabalho?','Diga o nome da empresa ou o tipo de lugar. Se foi por conta própria, diga isso.','job',n])
   if(!job.role)q.push(['Função',at+'qual era sua função?','Por exemplo, caixa ou vendedora.'+same,'job',n])
   if(!job.period)q.push(['Período',at+'quando começou e quando saiu?','Por exemplo, janeiro de 2022 a março de 2023. Se ainda trabalha lá, diga “até hoje”.','job',n])
   if(!job.tasks.length)q.push(['Atividades',at+'o que você fazia no dia a dia?','Conte suas tarefas do seu jeito.'+same,'job',n])
@@ -79,16 +80,17 @@ function answerJob(value){
  const [label,,,kind,n]=current
  if(kind==='places'){
   const names=value.replace(/[\s.]+(?:sim|está certo|certo)[.]?$/i,'').split(/\s*[\n,;]\s*/).map(s=>fala.clean(s)).filter(Boolean)
-  if(!/^(sim|certo|está certo|isso)[.!]?$/i.test(value)&&names.join('|')!==told.map(j=>j.name).join('|')){
-   told=names.map(name=>told.find(j=>j.name===name)||{name,role:'',period:'',tasks:[],unknown:[]})
+  if(!/^(sim|certo|está certo|isso)[.!]?$/i.test(value)&&names.join('|')!==told.map(j=>j.name||j.role).join('|')){
+   told=names.map(name=>told.find(j=>(j.name||j.role)===name)||{name,role:'',period:'',tasks:[],unknown:[]})
    queue=perJob()
   }
   return
  }
  const job=told[n],s=plain(value).replace(/[.!]+$/,'')
- verbatim.push(job.name+' · '+label+': '+value)
- const field={Função:'role',Período:'period',Atividades:'tasks'}[label]
+ verbatim.push((job.name||job.role)+' · '+label+': '+value)
+ const field={Lugar:'name',Função:'role',Período:'period',Atividades:'tasks'}[label]
  if(n&&/^(foi |era |fazia )?(o |a )?(igual|mesm[ao]|mesma coisa|mesma funcao)( .{0,20})?$/.test(s)){job[field]=told[n-1][field];return}
+ if(label==='Lugar')job.name=fala.places('trabalhei '+value)[0]?.name||fala.role(value)
  if(label==='Função')job.role=fala.role(value)
  if(label==='Atividades')job.tasks=fala.tasks(value).lines
  if(label==='Período'){
@@ -257,7 +259,7 @@ function advance(){
  current=queue.shift()
  if(current){
   phase='follow'
-  screen(current[1],current[2]+(details.has(current[0])?" Revise a resposta anterior. Pular remove este detalhe da nova versão.":""),details.get(current[0])||(current[3]==='places'?told.map(j=>j.name).join('\n'):''))
+  screen(current[1],current[2]+(details.has(current[0])?" Revise a resposta anterior. Pular remove este detalhe da nova versão.":""),details.get(current[0])||(current[3]==='places'?told.map(j=>j.name||j.role).join('\n'):''))
   return
  }
  phase='writing'

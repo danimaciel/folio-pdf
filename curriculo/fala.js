@@ -157,8 +157,16 @@ const fala=(()=>{
  // ---- Places of work
  const kinds='padaria|lojas?|mercado|mercearia|supermercado|restaurante|lanchonete|farmacia|escola|creche|hospital|hotel|pousada|fabrica|salao|oficina|obras?|fazenda|sitio|posto|clinica|escritorio|igreja|prefeitura|acougue|bar|pizzaria|sorveteria|feira|casa de (?:familia|uma|um|idosos)|industria|empresa|transportadora|construtora|call center|telemarketing|papelaria|academia|condominio|shopping|banco|roca'
  const regions=/^(brasil|bahia|parana|para|ceara|piaui|amazonas|acre|tocantins|maranhao|rio|espirito santo|mato grosso|paraiba|centro|bairro|interior|zona|cidade|rua|avenida|periodo|ano|tempo|comeco|inicio|final|horario|turno|area|setor|parte|funcao|cargo)\b/
+ // Does this text name an occupation? Known roles, or common endings and areas.
+ function isRole(text){
+  const s=norm(text)
+  if(!s||words(s).length>4)return false
+  if(typeof vocabulary!=='undefined'&&vocabulary.roles.has(s))return true
+  return /^(telemarketing|limpeza|faxina|servicos gerais|cozinha|caixa|recepcao|vendas|entregas|seguranca|portaria|domestica|diarista|baba|auxiliar|ajudante|assistente|atendente|operador[a]?|garcom|garconete|motoboy)\b/.test(s)||/^[a-z]{3,}(eir[oa]|dor|dora|ista)$/.test(s)
+ }
  function places(text){
-  const s=clean(text)
+  // A sentence cut by the microphone may end in a loose "na".
+  const s=clean(text).replace(/(?:\s+(?:e|de|da|do|em|na|no|nas|nos|numa?|com|como))+[.,]?$/i,'')
   const found=s.match(/\b(?:entrei|trabalhei|trabalhava|trabalho|atuei|atuava|já passei|fui (?:funcion[aá]ri[ao]|empregad[ao]))\b/i)
   if(!found||/\b(nao|nunca)\b/.test(norm(s)))return []
   const list=words(s.slice(found.index+found[0].length)),segments=[],before=[]
@@ -170,7 +178,21 @@ const fala=(()=>{
    else before.push(list[n])
   }
   const head=before.join(' '),headRole=head.match(/^(?:como|de)\s+(.+)$/i)
-  return segments.map((seg,index)=>{
+  // "de faxineira na Embrapa de telemarketing na Atento": the role comes before its
+  // place, so the last role in each stretch belongs to the next place.
+  const nextRole=[]
+  if(headRole&&isRole(headRole[1].split(/\s+(?:por|durante|em|de (?=\d))/)[0]))segments.forEach((seg,n)=>{
+   for(let k=seg.length-1;k>0;k--){
+    if(!/^(de|como)$/.test(norm(seg[k])))continue
+    const role=seg.slice(k+1).join(' ').replace(/[\s,.]+(?:e)?$/i,'')
+    if(!/^[a-zà-ú]/.test(role)||!isRole(role))continue
+    nextRole[n+1]=cleanRole(role)
+    segments[n]=seg.slice(0,k)
+    while(segments[n].length>1&&/^(e|tambem|depois|ja|trabalhei),?$/.test(norm(segments[n][segments[n].length-1])))segments[n].pop()
+    break
+   }
+  })
+  const jobs=segments.map((seg,index)=>{
    const all=seg.join(' ')
    const stop=all.search(new RegExp('\\s(?:como|em(?=\\s(?:19|20)\\d\\d)|de '+month+'|desde|por|durante|onde|que|eu|lá|a vida|entre|há|fazendo|e|também|depois|até|de (?:19|20)\\d\\d|'+month+'|(?:19|20)\\d\\d|\\d+)(?=\\s|$)|[,.;]','i'))
    let name=(stop<0?all:all.slice(0,stop)).trim(),rest=stop<0?'':all.slice(stop).trim()
@@ -179,10 +201,14 @@ const fala=(()=>{
    name=cap(name.replace(/^uma?\s+/i,''))
    const as=rest.match(new RegExp('(?:^|\\s)como\\s+(.+?)(?=\\s+(?:de(?=\\s(?:\\d|'+month+'))|desde|por|durante|e|eu|onde|lá|(?:uma|duas|três|[2-9]) vez(?:es)?)\\s|\\s+(?:19|20)\\d\\d|[,.;]|$)','i'))
    let role=as&&!/^por exemplo/i.test(as[1])?cleanRole(as[1]):''
+   if(!role&&nextRole[index])role=nextRole[index]
    if(!index&&head){if(headRole&&!role)role=cleanRole(headRole[1]);else if(/^(?:por )?\S+ (?:anos?|m[eê]s|meses)$/i.test(head))rest=(rest+' , por '+head.replace(/^por /i,'')).trim();else rest=(rest+' , '+head).trim()}
    const dated=new RegExp(point,'i').test(rest)||now.test(norm(rest))?period(rest):''
    return {name,role,period:dated,rest:(as?rest.replace(as[0],' '):rest).trim()}
   }).filter(p=>p.name)
+  // A role whose place was not heard: keep it, the interview asks where it was.
+  if(nextRole[segments.length])jobs.push({name:'',role:nextRole[segments.length],period:'',rest:''})
+  return jobs
  }
  function cleanRole(text){
   return cap(clean(text).replace(/[.]$/,'').replace(/^(?:(?:eu|era|fui|sou|trabalhava|trabalhei|atuava|minha|meu|função|cargo|como|de|a|o|uma?|lá|na|foi)\s+)+/i,''))
@@ -245,16 +271,49 @@ const fala=(()=>{
    const fix=t=>t.replace(/\s+ponto\s+/gi,'.').replace(/\s+underline\s+/gi,'_').replace(/\s+traço\s+/gi,'-').replace(/\s/g,'')
    found.push((fix(user)+'@'+fix(host)).toLowerCase());return ' | '
   })
+  s=s.replace(/(\d)\s+de\s+(?=\d)/gi,'$1 ')
   s=s.replace(/(?:\+?55[\s-]*)?\(?\b0?(\d{2})\)?[\s-]*(9[\s-]?\d{4}|[2-5]\d{3})[\s-]*(\d{4})\b/g,(_,ddd,a,b)=>{found.push('('+ddd+') '+a.replace(/\D/g,'')+'-'+b);return ' | '})
   if(!found.length)return text.trim()
-  const filler=/^(?:(?:e|o|a|é|meu|meus|minha|por|pelo|no|ou|também|pode|podem|falar comigo|comigo|chamar|ligar|telefone|celular|número|whatsapp|zap|e-mail|email|contato|moro|em|de|cidade)(?=[\s:,.]|$)[\s:,.]*)+/i
+  const filler=/^(?:(?:olha|bom|então|e|o|a|é|meu|meus|minha|por|pelo|no|ou|também|pode|podem|falar comigo|comigo|chamar|ligar|telefone|celular|número|whatsapp|zap|e-mail|email|contato|moro|em|de|cidade)(?=[\s:,.]|$)[\s:,.]*)+/i
   for(const part of s.split(/[|\n]/)){
    const rest=part.trim().replace(filler,'').replace(/(?:[\s,]+(?:e|o|meu|é|ou|telefone|celular|e-mail|email|whatsapp|número))+$/i,'').replace(/^[\s,.:]+|[\s,.:]+$/g,'')
    if(rest)found.push(cap(rest))
   }
   return found.join('\n')
  }
+ // How many digits an incomplete phone has. Zero when nothing looks wrong.
+ function shortPhone(text){
+  const rest=contact(text).replace(/\(\d\d\) \d{4,5}-\d{4}|\S+@\S+/g,'|')
+  for(const m of rest.matchAll(/\d(?:[\s().-]|de(?=\s*\d)|\d)*/g)){
+   const size=m[0].replace(/\D/g,'').length
+   if(size>=6&&!/^\d{5}-?\d{3}\s*$/.test(m[0]))return size
+  }
+  return 0
+ }
+ // Several occupations said in a row. Null unless every word is accounted for.
+ function goals(text){
+  const list=words(goalText(text).replace(/[,;.]/g,' ')),found=[]
+  for(let n=0;n<list.length;){
+   let size=0
+   for(let k=Math.min(4,list.length-n);k&&!size;k--){
+    const part=list.slice(n,n+k).join(' '),s=norm(part)
+    if(typeof vocabulary!=='undefined'&&vocabulary.roles.has(s)||k===1&&/^[a-z]{3,}(eir[oa]|dor|dora|ista)$|^(domestica|baba|garcom|motoboy)$/.test(s)||k===3&&/^(auxiliar|ajudante|assistente|atendente|operador|operadora) (de|do|da) [a-z]{4,}$/.test(s))size=k
+   }
+   if(size){found.push(list.slice(n,n+size).join(' '));n+=size;continue}
+   // Loose words between occupations, often misheard hesitations ("ele é").
+   if(/^(e|ou|de|como|tambem|ele|ela|eh|pode|ser|ate)$/.test(norm(list[n]))){n++;continue}
+   return null
+  }
+  const unique=found.filter((x,n)=>found.findIndex(y=>norm(y)===norm(x))===n)
+  return unique.length>1?unique:null
+ }
  function goal(text){
+  const list=goals(text)
+  if(!list)return goalText(text)
+  const low=list.map(x=>x.charAt(0).toLowerCase()+x.slice(1))
+  return cap(low.slice(0,-1).join(', ')+' ou '+low[low.length-1])
+ }
+ function goalText(text){
   return cap(clean(text).replace(/^(?:eu\s+)?(?:(?:quero|queria|gostaria de|pretendo|procuro|busco|(?:estou|tô|to) (?:procurando|buscando|atrás de))\s+)(?:trabalhar\s+)?(?:(?:um\s+|uma\s+)?(?:emprego|trabalho|serviço|vaga)\s+)?(?:(?:como|de|na área de|com)\s+)?/i,'').replace(/[.]$/,''))
  }
  function status(text){
@@ -330,5 +389,5 @@ const fala=(()=>{
   const same=s=>norm(s).replace(/[•\s]+/g,' ').trim()
   return same(result)===same(text)&&!warnings.length?null:{draft:result,warnings,auto:true}
  }
- return {draft,story,parse,clean,tasks,places,period,splitPeriods,role:cleanRole,compose,structured,name,contact,goal,status,education,courses,norm}
+ return {draft,story,parse,clean,tasks,places,period,splitPeriods,role:cleanRole,compose,structured,name,contact,shortPhone,goal,goals,status,education,courses,norm}
 })()

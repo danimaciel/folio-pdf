@@ -177,8 +177,18 @@ $('next').onclick=async()=>{
  if(i<fields.length){
   update()
   if(i<3&&input.value.trim()){
+   const before=input.value.trim(),several=i===2&&fala.goals(input.value)
    const tidy=[fala.name,fala.contact,fala.goal][i](input.value)
    if(tidy&&tidy.length<=input.maxLength){input.value=tidy;update()}
+   // Ask once. A second tap on Continue accepts the text as it is.
+   if(checkedText.get(i)!==input.value){
+    const digits=i===1?fala.shortPhone(input.value):0
+    if(digits||several&&tidy!==before){
+     checkedText.set(i,input.value)
+     $('status').textContent=digits?'Confira o telefone. Celular com DDD tem 11 números e aqui há '+digits+'. Corrija ou toque de novo em '+$('next').textContent.replace(' →','')+'.':'Entendi '+several.length+' trabalhos. Confira e toque de novo em '+$('next').textContent.replace(' →','')+'.'
+     return
+    }
+   }
   }
   if(i<2&&!answers[i].trim()){$('status').textContent='Preencha este campo para continuar.';input.focus();return}
   if(i>=3&&input.value.trim()&&checkedText.get(i)!==input.value&&propose(true))return
