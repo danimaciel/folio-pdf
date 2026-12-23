@@ -1,6 +1,6 @@
 // Páginas de entrada para quem chega pelo Google. Edite o texto aqui e rode: node paginas.mjs
 import fs from 'node:fs'
-const SITE='https://danimaciel.github.io/folio-pdf/'
+const SITE='https://vozalta.com.br/'
 const pages=[
 {slug:'curriculo-por-voz',link:'Fazer currículo falando',title:'Fazer currículo falando, grátis e sem cadastro | VozAlta',
  h1:'Faça seu currículo falando',description:'Responda às perguntas por voz ou texto e baixe seu currículo em PDF. Grátis, sem cadastro, no celular ou no computador.',
