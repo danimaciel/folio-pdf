@@ -193,6 +193,7 @@ window.designer=(()=>{
   ui('paper').replaceChildren()
   if(url)URL.revokeObjectURL(url)
   url=null;ui('download').removeAttribute('href');ui('download').hidden=true
+  ui('sendHint').textContent='';ui('invite').replaceChildren()
  }
  function lock(b){
   for(const k of ['getPDF','next','share'])ui(k).disabled=b
@@ -249,6 +250,7 @@ window.designer=(()=>{
    url=URL.createObjectURL(file)
    const link=ui('download');link.href=url;link.download=filename
    try{ui('share').hidden=!navigator.canShare?.({files:[file]})}catch{ui('share').hidden=true}
+   ui('sendHint').textContent=(ui('share').hidden?'Para enviar, baixe o PDF e anexe na conversa ou no e-mail.':'Pelo WhatsApp, e-mail ou outro aplicativo.')+' Seu currículo tem seus dados: mande só para a vaga ou para quem você confia.'
    lock(false)
    const pdf=await import('../vendor/pdf.min.mjs')
    if(id!==version)return
@@ -269,11 +271,30 @@ window.designer=(()=>{
   if(!file)return notice('Aguarde o PDF ficar pronto.')
   ui('download').hidden=false;ui('download').click()
   notice('Se abrir uma prévia, use Compartilhar ou Salvar em Arquivos.')
+  invite()
+ }
+ // Sends only the site address, never the résumé.
+ function invite(){
+  const box=ui('invite')
+  if(!box.childElementCount){
+   const title=document.createElement('b'),text=document.createElement('p'),btn=document.createElement('button')
+   title.textContent='Deu certo?'
+   text.textContent='Conte para alguém que também precisa. Vai só o link do site, não o seu currículo.'
+   btn.textContent='Indicar o VozAlta'
+   btn.onclick=async()=>{
+    const url='https://vozalta.com.br/',words='Olha este site que ajuda a fazer currículo falando. É grátis e sem cadastro:'
+    if(navigator.share)try{return await navigator.share({text:words,url})}catch(e){if(e.name==='AbortError')return}
+    window.open('https://wa.me/?text='+encodeURIComponent(words+' '+url),'_blank','noopener')
+   }
+   box.append(title,text,btn)
+  }
+  box.scrollIntoView({block:'nearest'})
  }
  ui('getPDF').onclick=download
  ui('share').onclick=async()=>{
-  try{await navigator.share({files:[file],title:'Currículo'})}
-  catch(e){if(e.name!=='AbortError')notice('Baixe o PDF e compartilhe pelo aplicativo de sua preferência.')}
+  const sent=file
+  try{await navigator.share({files:[sent],title:'Currículo'});if(sent===file){ui('sendHint').textContent='';invite()}}
+  catch(e){if(e.name!=='AbortError')ui('sendHint').textContent='Não consegui enviar daqui. Baixe o PDF e anexe na conversa ou no e-mail.'}
  }
  ui('typeSize').onchange=e=>{size=+e.target.value;refresh()}
  ui('fit').onclick=()=>refresh(true)
@@ -303,6 +324,10 @@ window.designer=(()=>{
   const cmd=normalize(phrase).replace(/[.!?]+$/,'').trim()
   if(/\b(nao|sem|nunca)\b/.test(cmd)&&cmd!=='sem foto')return notice('Diga uma mudança por vez, por exemplo “remover foto”.')
   if(/^(baixar|baixar pdf|baixar curriculo|salvar pdf)$/.test(cmd))return download()
+  if(/^(enviar|compartilhar|mandar)\b/.test(cmd)){
+   const target=ui(ui('share').hidden?'getPDF':'share')
+   notice('Toque em '+target.textContent+'.');target.focus();return
+  }
   if(/(remover|tirar|tira|sem|excluir) (a )?foto/.test(cmd))return ui('removePhoto').click()
   if(/foto/.test(cmd)){notice('Toque em Adicionar foto ou Trocar foto e escolha uma imagem no aparelho.');ui('addPhoto').focus();return}
   if(/uma pagina|1 pagina/.test(cmd))return refresh(true)

@@ -14,7 +14,12 @@
 #colors button[aria-pressed=true]{outline:2px solid #272449}
 #layout select{font:inherit;padding:8px;border-radius:10px;background:white;color:inherit;border:1px solid #ddd}
 #command{background:#fff3cf;color:#1c1a4a}
-#getPDF{width:100%}
+#getPDF,#share{width:100%;min-height:58px}
+#layout :is(#getPDF,#share){font-size:19px}
+#share{background:none;border:2px solid #1c1a4a;color:#1c1a4a;margin-top:10px}
+#layout #sendHint{font-size:16px;margin:10px 0 0}
+#invite:not(:empty){background:#fff3cf;border-radius:16px;padding:16px 18px;margin-top:18px}
+#invite b{font-size:19px}#layout #invite p{font-size:16px;margin:4px 0 12px}#layout #invite button{font-size:17px;min-height:50px;background:#fff}
 #layout h2{font-size:19px;margin-top:24px}
 #layout button{font-size:15px}
 @media(max-width:410px){#layout #gallery button{font-size:12px}#layout .line{gap:5px}#layout button{padding:10px;font-size:14px}}
